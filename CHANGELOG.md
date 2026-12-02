@@ -7,6 +7,26 @@ suffix and is published as a GitHub pre-release.
 
 ## [Unreleased]
 
+## [0.1.0-preview.21] - 2026-12-01
+
+The twenty-first preview changes nothing you can see. It brings the tools the
+reader is built and tested with up to date and clears four security advisories in
+them. There are no new texts for reviewers.
+
+### Changed
+
+- The tools the reader is built and tested with are updated: Playwright to 1.65.1,
+  the accessibility checker (axe) to 4.14.1, Vite to 8.4.0, and the Node and React
+  type definitions. Nothing in how the reader behaves changes.
+
+### Security
+
+- `cross-spawn` 7.1.2 (GHSA-ghv9-86vm-4v8m), `terser` 5.51.4
+  (GHSA-6jpm-p5cq-9q44), `glob` 14.0.7 (GHSA-qxr8-q827-836c) and `minimatch`
+  11.0.10 (GHSA-cf2h-pxjq-68xw and two moderate advisories), all in the build and
+  test tooling. None is part of the reader as it is served. The overrides that hold
+  `glob` and `minimatch` now start at the fixed versions.
+
 ## [0.1.0-preview.20] - 2026-11-21
 
 The twentieth preview changes nothing you can see. It brings two of the tools
@@ -589,6 +609,7 @@ interface in Spanish, French and Japanese.
 - **Checks by hand** on real phones, with screen readers, and in Windows high-contrast mode.
 - **Planned, not built:** GraphQL, the hosted JSON API and the AWS deployment.
 
+[0.1.0-preview.21]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.21
 [0.1.0-preview.20]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.20
 [0.1.0-preview.19]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.19
 [0.1.0-preview.18]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.18
