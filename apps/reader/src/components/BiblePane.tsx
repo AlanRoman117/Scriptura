@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Bible, LoadedBook } from '@scriptura/core/types';
 import { requiresAttribution } from '../lib/translation';
 import { prefersReducedMotion } from '../lib/prefs';
@@ -70,6 +70,14 @@ interface BiblePaneProps {
   offer?: React.ReactNode;
   /** Marks or the library, rendered over the text while open. */
   overlay?: React.ReactNode;
+  /**
+   * Which view `overlay` is ("settings", "help"…), or null while the chapter
+   * shows. They share the pane's one scroll position with the chapter, so this
+   * is what tells one from another (see `placeIn`).
+   */
+  view?: string | null;
+  /** A new number for every jump to a verse, the same verse again included. */
+  jump?: number;
   /** Side-by-side reading, rendered *instead of* the single-column chapter. */
   compare?: React.ReactNode;
   marksOpen?: boolean;
@@ -81,6 +89,64 @@ interface BiblePaneProps {
   onToggleSettings?: () => void;
   helpOpen?: boolean;
   onToggleHelp?: () => void;
+}
+
+/**
+ * Where the reader is in a chapter (`key`): the verse at the top of what they
+ * can read, and how far its top sits below the top of the pane. Measured from
+ * the pane, not from the pinned title, because on a phone the title moves when
+ * the menus come back, with no scroll to say so. With no verse to hold (the top
+ * of the chapter, a comparison), the pane's scroll position.
+ */
+interface Place {
+  key: string;
+  verse?: string;
+  offset: number;
+}
+
+/** Move the pane, and say so to the focus guard (`heard`) before its scroll event can. */
+function scrollPane(pane: HTMLElement, top: number, heard: { current: number }): void {
+  pane.scrollTop = top;
+  heard.current = pane.scrollTop;
+}
+
+/**
+ * The first verse not gone under the pinned title (`headEl`), found by halving:
+ * verses are in reading order, so their bottoms only grow. A dozen reads in
+ * Psalm 119, at most once a frame.
+ */
+function placeOf(pane: HTMLElement, headEl: HTMLElement | null, key: string): Place {
+  if (!headEl || pane.scrollTop < 1) return { key, offset: pane.scrollTop };
+  const line = headEl.getBoundingClientRect().bottom;
+  const verses = pane.querySelectorAll<HTMLElement>('#scripture .verse[data-verse]');
+  let lo = 0;
+  let hi = verses.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (verses[mid].getBoundingClientRect().bottom > line) hi = mid;
+    else lo = mid + 1;
+  }
+  const verse = verses[lo];
+  if (!verse?.dataset.verse) return { key, offset: pane.scrollTop };
+  return {
+    key,
+    verse: verse.dataset.verse,
+    offset: verse.getBoundingClientRect().top - pane.getBoundingClientRect().top,
+  };
+}
+
+/** Put the reader back at `at`. */
+function placeIn(pane: HTMLElement, at: Place, heard: { current: number }): void {
+  const verse =
+    at.verse === undefined
+      ? null
+      : pane.querySelector<HTMLElement>(`#scripture .verse[data-verse="${CSS.escape(at.verse)}"]`);
+  if (!verse) {
+    scrollPane(pane, at.verse === undefined ? at.offset : 0, heard);
+    return;
+  }
+  const top = verse.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+  scrollPane(pane, pane.scrollTop + top - at.offset, heard);
 }
 
 export function BiblePane({
@@ -102,6 +168,8 @@ export function BiblePane({
   notice,
   offer,
   overlay,
+  view = null,
+  jump = 0,
   compare,
   marksOpen = false,
   markCount = 0,
@@ -236,17 +304,22 @@ export function BiblePane({
   // back here. The pane has moved by the time `focusin` is heard but its
   // scroll event has not arrived, so the last position heard is where the
   // reader was. Never under a finger: this answers a move of focus.
+  //
+  // A ref, not a local, because the pane is also moved on purpose (`placeIn`),
+  // and focus given back to the bar in the next frame would otherwise put the
+  // pane back where it was before that move.
+  const heard = useRef(0);
   useEffect(() => {
     const pane = reader.current?.closest<HTMLElement>('.pane');
     if (!pane) return;
-    let last = pane.scrollTop;
+    heard.current = pane.scrollTop;
     const onScroll = () => {
-      last = pane.scrollTop;
+      heard.current = pane.scrollTop;
     };
     const onFocus = (e: FocusEvent) => {
       const target = e.target as Element;
       if (!target.closest(MENUS) || target.closest('.search__panel')) return;
-      if (pane.scrollTop !== last) pane.scrollTop = last;
+      if (pane.scrollTop !== heard.current) pane.scrollTop = heard.current;
     };
     pane.addEventListener('scroll', onScroll, { passive: true });
     pane.addEventListener('focusin', onFocus, true);
@@ -255,6 +328,71 @@ export function BiblePane({
       pane.removeEventListener('focusin', onFocus, true);
     };
   }, []);
+
+  // ⚠️ The chapter and every view over it (Settings, Help, the marks, the
+  // results, the library) share this pane, and so one scroll position. Each
+  // opened where the last had left it: Settings opened at its foot because the
+  // chapter was 3,000px down, and the chapter came back wherever Settings had
+  // been, its place lost. A new chapter kept the old one's position too, and
+  // Psalm 119 opened at verse 32. Now a view, and a new chapter, open at the
+  // top, and the chapter comes back to the verse the reader was at (`placeIn`):
+  // by verse, not by pixels, because Settings is where the text size changes.
+  // A verse jumped to is brought into view afterwards by its own effect.
+  const chapterKey = `${book.slug}/${chapter}`;
+  const keyNow = useRef(chapterKey);
+  keyNow.current = chapterKey;
+  const comparing = useRef(!!compare);
+  comparing.current = !!compare;
+  /** Whether a view covers the chapter. Set where the views change, below. */
+  const covered = useRef(view !== null);
+  /** Where the reader is in the chapter, noted at most once a frame while it shows. */
+  const place = useRef<Place | null>(null);
+  useEffect(() => {
+    const pane = reader.current?.closest<HTMLElement>('.pane');
+    if (!pane) return;
+    let frame = 0;
+    const note = () => {
+      frame = 0;
+      if (covered.current) return;
+      place.current = placeOf(pane, comparing.current ? null : head.current, keyNow.current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(note);
+    };
+    // Also on any press or key, while the chapter still shows: whatever opens a
+    // view starts with one, and the menus can move the text without a scroll.
+    pane.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('pointerdown', note, { capture: true, passive: true });
+    document.addEventListener('keydown', note, true);
+    return () => {
+      pane.removeEventListener('scroll', onScroll);
+      document.removeEventListener('pointerdown', note, true);
+      document.removeEventListener('keydown', note, true);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  const shown = useRef({ view, key: chapterKey });
+  useLayoutEffect(() => {
+    const was = shown.current;
+    shown.current = { view, key: chapterKey };
+    covered.current = view !== null;
+    const pane = reader.current?.closest<HTMLElement>('.pane');
+    if (!pane) return;
+    if (view !== null) {
+      // A view opened, or took another's place. One that stays open while the
+      // chapter changes under it is left where it is.
+      if (was.view !== view) scrollPane(pane, 0, heard);
+    } else if (was.view !== null) {
+      // The chapter is back. Its place is kept only for the chapter it was in.
+      const at = place.current;
+      if (at && at.key === chapterKey) placeIn(pane, at, heard);
+      else scrollPane(pane, 0, heard);
+    } else if (was.key !== chapterKey) {
+      scrollPane(pane, 0, heard);
+      place.current = null;
+    }
+  }, [view, chapterKey]);
 
   /** The row of actions. A press on a verse is that verse's to handle, not "outside". */
   const rowEl = useRef<HTMLDivElement | null>(null);
@@ -360,7 +498,8 @@ export function BiblePane({
       for (const el of els) el.classList.remove('verse--flash');
     }, 1600);
     return () => window.clearTimeout(t);
-  }, [focusVerse, focusThrough, book.slug, chapter]);
+    // `jump`: the same verse jumped to again is brought into view again.
+  }, [focusVerse, focusThrough, book.slug, chapter, jump]);
 
   // A sticky element gives no signal that it is pinned, so detect it by
   // comparing the heading's position against where it parks. Only then does it
