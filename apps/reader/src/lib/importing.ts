@@ -22,7 +22,7 @@
 import { BACKUP_FILE, BACKUP_FORMAT, BACKUP_VERSION } from './backup';
 import type { Board, BoardEdge, BoardNode, NodeKind } from './canvas';
 import { ImportError } from './import-error';
-import { BOARD_FENCE } from './markdown';
+import { BOARD_FENCE, FENCE } from './markdown';
 import {
   HIGHLIGHT_COLORS,
   highlightId,
@@ -47,7 +47,7 @@ export const IMPORT_LIMITS: ImportLimits = {
   boards: 500,
   highlights: 40000,
   bodyChars: 200000,
-  titleChars: 300,
+  titleChars: 1000,
   boardNodes: 1000,
   boardEdges: 5000,
 };
@@ -121,8 +121,11 @@ export function cleanText(text: string): string {
 const cleanLine = (text: string): string => cleanText(text).normalize('NFC').replace(/\n/g, ' ');
 
 /** For display in `Skipped.ref`: short, one line, harmless. */
+const BIDI = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 const refOf = (value: unknown, fallback: string): string => {
-  const text = typeof value === 'string' || typeof value === 'number' ? cleanLine(String(value)) : '';
+  // Bidi controls stay in stored text but not in a label, where they could
+  // make a file name read as something else in the preview.
+  const text = typeof value === 'string' || typeof value === 'number' ? cleanLine(String(value)).replace(BIDI, '') : '';
   return (text || fallback).slice(0, MAX_REF);
 };
 
@@ -135,11 +138,46 @@ const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInt
 const isColor = (v: unknown): v is HighlightColor => (HIGHLIGHT_COLORS as readonly unknown[]).includes(v);
 
 interface Ctx {
-  books: BookChapters;
+  /** Null: no Bible to check against (the device's own boards), so any slug and chapter up to 200 passes. */
+  books: BookChapters | null;
   now: number;
   newId: () => string;
   skipped: Skipped[];
+  /** Entries past `SKIP_LIST_CAP` for a (kind, reason), folded into one at the end. */
+  folded: Map<string, { kind: Skipped['kind']; reason: SkipReason; count: number }>;
+  seen: Map<string, number>;
 }
+
+/** A junk file must not make a list the preview cannot show: 50 per (kind, reason), then one `+N`. */
+const SKIP_LIST_CAP = 50;
+
+function skip(ctx: Ctx, kind: Skipped['kind'], ref: string, reason: SkipReason): void {
+  const key = `${kind}:${reason}`;
+  const n = ctx.seen.get(key) ?? 0;
+  ctx.seen.set(key, n + 1);
+  if (n < SKIP_LIST_CAP) {
+    ctx.skipped.push({ kind, ref, reason });
+    return;
+  }
+  const f = ctx.folded.get(key);
+  if (f) f.count++;
+  else ctx.folded.set(key, { kind, reason, count: 1 });
+}
+
+const finishSkipped = (ctx: Ctx): Skipped[] => {
+  for (const f of ctx.folded.values()) ctx.skipped.push({ kind: f.kind, ref: `+${f.count}`, reason: f.reason });
+  ctx.folded.clear();
+  return ctx.skipped;
+};
+
+const makeCtx = (books: BookChapters | null, now: number, newId: () => string): Ctx => ({
+  books,
+  now,
+  newId,
+  skipped: [],
+  folded: new Map(),
+  seen: new Map(),
+});
 
 /** A stamp in range, or null. */
 const stampOf = (v: unknown, now: number): number | null =>
@@ -151,7 +189,7 @@ function listOf(root: Rec, key: string, ctx: Ctx): unknown[] {
   const value = own(root, key);
   if (value === undefined) return [];
   if (Array.isArray(value)) return value;
-  ctx.skipped.push({ kind: 'file', ref: key, reason: 'bad-record' });
+  skip(ctx, 'file', key, 'bad-record');
   return [];
 }
 
@@ -161,6 +199,7 @@ function collect<T extends object>(
   records: unknown[],
   limit: number,
   ctx: Ctx,
+  refFor: (raw: unknown) => string,
   check: (raw: unknown) => T | SkipReason
 ): T[] {
   const kept: T[] = [];
@@ -171,23 +210,29 @@ function collect<T extends object>(
       continue;
     }
     const result = check(raw);
-    if (typeof result === 'string') {
-      ctx.skipped.push({ kind, ref: refOf(isRec(raw) ? own(raw, 'id') : undefined, '?'), reason: result });
-    } else {
-      kept.push(result);
-    }
+    if (typeof result === 'string') skip(ctx, kind, refFor(raw), result);
+    else kept.push(result);
   }
-  if (over > 0) ctx.skipped.push({ kind, ref: `+${over}`, reason: 'over-limit' });
+  if (over > 0) skip(ctx, kind, `+${over}`, 'over-limit');
   return kept;
 }
+
+const idRef = (raw: unknown): string => refOf(isRec(raw) ? own(raw, 'id') : undefined, '?');
+const anchorRef = (raw: unknown): string => {
+  if (!isRec(raw)) return '?';
+  const slug = own(raw, 'book_slug');
+  const chapter = own(raw, 'chapter');
+  const verse = own(raw, 'verse');
+  return typeof slug === 'string' && isNum(chapter) && isNum(verse) ? refOf(`${slug}:${chapter}:${verse}`, '?') : '?';
+};
 
 /** A passage's anchor, checked against the open Bible; or why not. */
 function anchorOf(
   r: Rec,
-  books: BookChapters
+  books: BookChapters | null
 ): { book_slug: string; chapter: number; verse: number } | SkipReason {
   const slug = own(r, 'book_slug');
-  const chapters = typeof slug === 'string' ? books.get(slug) : undefined;
+  const chapters = typeof slug === 'string' ? (books ? books.get(slug) : slug ? 200 : undefined) : undefined;
   if (typeof slug !== 'string' || chapters === undefined) return 'unknown-book';
   const chapter = own(r, 'chapter');
   const verse = own(r, 'verse');
@@ -237,18 +282,24 @@ function checkHighlight(raw: unknown, ctx: Ctx, seen: Set<string>): Highlight | 
   };
 }
 
-/** One card, or null: a card that fails any check is dropped, with its edges. */
+/**
+ * One card, or null: a card with a bad id, kind, position, anchor or text is
+ * dropped (with its edges). An optional size or colour that is not valid is
+ * just left off, since the card is still a card without it.
+ */
 function checkNode(raw: unknown, ctx: Ctx): BoardNode | null {
   if (!isRec(raw)) return null;
-  const id = own(raw, 'id');
-  if (typeof id !== 'string' || id.length === 0 || id.length > MAX_NODE_ID) return null;
+  const rawId = own(raw, 'id');
+  // Clean first: an id of only control characters is empty, and is refused.
+  const id = typeof rawId === 'string' ? cleanLine(rawId) : '';
+  if (id.length === 0 || id.length > MAX_NODE_ID) return null;
   const kind = own(raw, 'kind');
   if (kind !== 'verse' && kind !== 'note' && kind !== 'text') return null;
   const x = own(raw, 'x');
   const y = own(raw, 'y');
   if (!isNum(x) || !isNum(y) || Math.abs(x) > MAX_COORD || Math.abs(y) > MAX_COORD) return null;
 
-  const node: BoardNode = { id: cleanLine(id), kind: kind as NodeKind, x, y };
+  const node: BoardNode = { id, kind: kind as NodeKind, x, y };
 
   if (kind === 'verse') {
     const anchor = anchorOf(raw, ctx.books);
@@ -288,15 +339,10 @@ function checkNode(raw: unknown, ctx: Ctx): BoardNode | null {
   }
   for (const key of ['w', 'h'] as const) {
     const size = own(raw, key);
-    if (size === undefined) continue;
-    if (!isNum(size) || size < 0 || size > MAX_SIZE) return null;
-    node[key] = size;
+    if (isNum(size) && size >= 0 && size <= MAX_SIZE) node[key] = size;
   }
   const color = own(raw, 'color');
-  if (color !== undefined) {
-    if (!isColor(color)) return null;
-    node.color = color;
-  }
+  if (isColor(color)) node.color = color;
   return node;
 }
 
@@ -314,6 +360,8 @@ function checkBoard(raw: unknown, ctx: Ctx, seen: Set<string>): Board | SkipReas
 
   const rawNodes = own(raw, 'nodes');
   const rawEdges = own(raw, 'edges');
+  // A board that lost anything on the way in is said so, once, though it is kept.
+  let lost = (rawNodes !== undefined && !Array.isArray(rawNodes)) || (rawEdges !== undefined && !Array.isArray(rawEdges));
   const nodeList = Array.isArray(rawNodes) ? rawNodes : [];
   const edgeList = Array.isArray(rawEdges) ? rawEdges : [];
 
@@ -321,67 +369,77 @@ function checkBoard(raw: unknown, ctx: Ctx, seen: Set<string>): Board | SkipReas
   const nodeIds = new Set<string>();
   for (const candidate of nodeList.slice(0, IMPORT_LIMITS.boardNodes)) {
     const node = checkNode(candidate, ctx);
-    if (!node || nodeIds.has(node.id)) continue;
+    if (!node || nodeIds.has(node.id)) {
+      lost = true;
+      continue;
+    }
     nodeIds.add(node.id);
     nodes.push(node);
   }
   if (nodeList.length > IMPORT_LIMITS.boardNodes) {
-    ctx.skipped.push({ kind: 'board', ref: `${lower}/nodes +${nodeList.length - IMPORT_LIMITS.boardNodes}`, reason: 'over-limit' });
+    skip(ctx, 'board', `${lower}/nodes +${nodeList.length - IMPORT_LIMITS.boardNodes}`, 'over-limit');
   }
 
   const edges: BoardEdge[] = [];
   const edgeIds = new Set<string>();
   for (const candidate of edgeList.slice(0, IMPORT_LIMITS.boardEdges)) {
-    if (!isRec(candidate)) continue;
-    const from = own(candidate, 'from');
-    const to = own(candidate, 'to');
-    if (typeof from !== 'string' || typeof to !== 'string') continue;
-    const cleanFrom = cleanLine(from);
-    const cleanTo = cleanLine(to);
-    // An edge to a card that is not there (or was dropped) is dropped, not the board.
-    if (!nodeIds.has(cleanFrom) || !nodeIds.has(cleanTo)) continue;
-    const rawId = own(candidate, 'id');
-    let edgeId = typeof rawId === 'string' && rawId.length > 0 && rawId.length <= MAX_NODE_ID ? cleanLine(rawId) : '';
-    if (edgeId === '' || edgeIds.has(edgeId)) edgeId = ctx.newId();
-    edgeIds.add(edgeId);
-    const edge: BoardEdge = { id: edgeId, from: cleanFrom, to: cleanTo };
-    const label = own(candidate, 'label');
-    if (label !== undefined) {
-      if (typeof label !== 'string') continue;
-      const clean = cleanLine(label);
-      if (clean.length > IMPORT_LIMITS.titleChars) continue;
-      edge.label = clean;
-    }
-    edges.push(edge);
+    const edge = checkEdge(candidate, ctx, nodeIds, edgeIds);
+    if (edge) edges.push(edge);
+    else lost = true;
   }
   if (edgeList.length > IMPORT_LIMITS.boardEdges) {
-    ctx.skipped.push({ kind: 'board', ref: `${lower}/edges +${edgeList.length - IMPORT_LIMITS.boardEdges}`, reason: 'over-limit' });
+    skip(ctx, 'board', `${lower}/edges +${edgeList.length - IMPORT_LIMITS.boardEdges}`, 'over-limit');
   }
+  if (lost) skip(ctx, 'board', lower, 'bad-record');
 
   const updated = stampOf(own(raw, 'updated'), ctx.now) ?? ctx.now;
   const created = stampOf(own(raw, 'created'), ctx.now) ?? updated;
   return { id: lower, name: cleanName, nodes, edges, created, updated };
 }
 
+/** An edge between two cards that are there; an edge to nowhere is dropped, not the board. */
+function checkEdge(raw: unknown, ctx: Ctx, nodeIds: Set<string>, edgeIds: Set<string>): BoardEdge | null {
+  if (!isRec(raw)) return null;
+  const from = own(raw, 'from');
+  const to = own(raw, 'to');
+  if (typeof from !== 'string' || typeof to !== 'string') return null;
+  const cleanFrom = cleanLine(from);
+  const cleanTo = cleanLine(to);
+  if (!nodeIds.has(cleanFrom) || !nodeIds.has(cleanTo)) return null;
+  const rawId = own(raw, 'id');
+  let id = typeof rawId === 'string' && rawId.length > 0 && rawId.length <= MAX_NODE_ID ? cleanLine(rawId) : '';
+  if (id === '' || edgeIds.has(id)) id = ctx.newId();
+  const edge: BoardEdge = { id, from: cleanFrom, to: cleanTo };
+  const label = own(raw, 'label');
+  if (label !== undefined) {
+    if (typeof label !== 'string') return null;
+    const clean = cleanLine(label);
+    if (clean.length > IMPORT_LIMITS.titleChars) return null;
+    edge.label = clean;
+  }
+  edgeIds.add(id);
+  return edge;
+}
+
 function checkLabels(raw: unknown, ctx: Ctx): ColorLabels {
   const labels: ColorLabels = {};
   if (raw === undefined) return labels;
   if (!isRec(raw)) {
-    ctx.skipped.push({ kind: 'file', ref: 'colorLabels', reason: 'bad-record' });
+    skip(ctx, 'file', 'colorLabels', 'bad-record');
     return labels;
   }
   for (const key of Object.keys(raw)) {
     if (!isColor(key)) {
-      ctx.skipped.push({ kind: 'label', ref: refOf(key, '?'), reason: 'unknown-colour' });
+      skip(ctx, 'label', refOf(key, '?'), 'unknown-colour');
       continue;
     }
     const value = own(raw, key);
     if (typeof value !== 'string') {
-      ctx.skipped.push({ kind: 'label', ref: key, reason: 'bad-record' });
+      skip(ctx, 'label', key, 'bad-record');
       continue;
     }
     const text = cleanLine(value).trim();
-    if (text.length > MAX_LABEL) ctx.skipped.push({ kind: 'label', ref: key, reason: 'too-long' });
+    if (text.length > MAX_LABEL) skip(ctx, 'label', key, 'too-long');
     else if (text) labels[key] = text;
   }
   return labels;
@@ -403,12 +461,19 @@ function fromBackup(text: string, ctx: Ctx): Incoming {
   const boardIds = new Set<string>();
   const highlightIds = new Set<string>();
   return {
-    notes: collect('note', listOf(parsed, 'notes', ctx), IMPORT_LIMITS.notes, ctx, (r) => checkNote(r, ctx, noteIds)),
-    boards: collect('board', listOf(parsed, 'boards', ctx), IMPORT_LIMITS.boards, ctx, (r) =>
+    notes: collect('note', listOf(parsed, 'notes', ctx), IMPORT_LIMITS.notes, ctx, idRef, (r) =>
+      checkNote(r, ctx, noteIds)
+    ),
+    boards: collect('board', listOf(parsed, 'boards', ctx), IMPORT_LIMITS.boards, ctx, idRef, (r) =>
       checkBoard(r, ctx, boardIds)
     ),
-    highlights: collect('highlight', listOf(parsed, 'highlights', ctx), IMPORT_LIMITS.highlights, ctx, (r) =>
-      checkHighlight(r, ctx, highlightIds)
+    highlights: collect(
+      'highlight',
+      listOf(parsed, 'highlights', ctx),
+      IMPORT_LIMITS.highlights,
+      ctx,
+      anchorRef,
+      (r) => checkHighlight(r, ctx, highlightIds)
     ),
     colorLabels: checkLabels(own(parsed, 'colorLabels'), ctx),
     skipped: ctx.skipped,
@@ -423,6 +488,13 @@ const MARKER = /^# ([^\n]*)\n\n<!-- scriptura:note ([0-9a-fA-F-]{36}) updated:([
 const baseName = (name: string): string => name.split(/[\\/]/).pop() ?? name;
 
 /**
+ * The words an untitled note's heading may be, when no catalog is given: what
+ * the English interface writes (`cards.untitledNote` in the export, and
+ * `common.untitledNote`). The caller passes every language's word.
+ */
+const DEFAULT_UNTITLED: readonly string[] = ['Untitled note', 'Untitled'];
+
+/**
  * One `.md` file as a note, or why not.
  *
  * `toMarkdown` (lib/export.ts) wrote `# <title or the untitled word>`, a blank
@@ -430,8 +502,9 @@ const baseName = (name: string): string => name.split(/[\\/]/).pop() ?? name;
  * one newline. This is its inverse, exact for a note without a board fence: the
  * marker is read only where the export put it (straight after the heading), so
  * the same text later in a body is just body. An untitled note's file is named
- * `<id>.md` (`mirrorFiles`), and that is what tells its heading, which is the
- * untitled *word* in whatever language, from a title.
+ * `<id>.md` (`mirrorFiles`) and its heading is the untitled word: a note has no
+ * title only when both are so (a title that happens to be a file-name-hostile
+ * string such as `///` is also stored as `<id>.md`, and keeps its heading).
  *
  * Without the marker the file is anyone's Markdown: a new note, titled by its
  * first-line `# ` heading or else its file name.
@@ -439,7 +512,8 @@ const baseName = (name: string): string => name.split(/[\\/]/).pop() ?? name;
 function noteFromMarkdown(
   name: string,
   raw: string,
-  ctx: Ctx
+  ctx: Ctx,
+  untitled: readonly string[]
 ): { note: Note; exported: boolean } | SkipReason {
   const text = cleanText(raw);
   const file = baseName(name);
@@ -447,8 +521,8 @@ function noteFromMarkdown(
   const stamp = marker ? new Date(marker[3]).getTime() : NaN;
   if (marker && UUID.test(marker[2]) && Number.isFinite(stamp)) {
     const id = marker[2].toLowerCase();
-    const untitled = file.toLowerCase() === `${id}.md`;
-    const title = untitled ? '' : marker[1].normalize('NFC');
+    const isUntitled = file.toLowerCase() === `${id}.md` && untitled.includes(marker[1]);
+    const title = isUntitled ? '' : marker[1].normalize('NFC');
     let body = text.slice(marker[0].length);
     body = body.startsWith('\n\n') ? body.slice(2) : body.startsWith('\n') ? body.slice(1) : body;
     if (body.endsWith('\n')) body = body.slice(0, -1);
@@ -457,15 +531,16 @@ function noteFromMarkdown(
     return { note: { id, title, body, created: updated, updated }, exported: true };
   }
 
-  let title: string;
-  let body: string;
+  let title = '';
+  let body = text;
   const heading = /^# ([^\n]*)(?:\n|$)/.exec(text);
   if (heading) {
-    title = heading[1].normalize('NFC').replace(/\s+$/, '');
-    body = text.slice(heading[0].length).replace(/^\n+/, '');
-  } else {
-    title = '';
-    body = text;
+    const candidate = heading[1].normalize('NFC').replace(/\s+$/, '');
+    // A heading too long to be a title stays where it is, in the body.
+    if (candidate.length <= IMPORT_LIMITS.titleChars) {
+      title = candidate;
+      body = text.slice(heading[0].length).replace(/^\n+/, '');
+    }
   }
   if (!title) title = cleanLine(file.replace(/\.md$/i, '')).trim();
   body = body.replace(/\n+$/, '');
@@ -475,33 +550,48 @@ function noteFromMarkdown(
 
 /* ── Collecting ─────────────────────────────────────────────────────────── */
 
+/** The export's own readable copies of what the backup holds: `notes/x.md`, `boards/x.md`, at the root or in one folder. */
+const isMirrorOfBackup = (name: string): boolean => {
+  const parts = name.split(/[\\/]/);
+  return parts.length >= 2 && parts.length <= 3 && (parts[parts.length - 2] === 'notes' || parts[parts.length - 2] === 'boards');
+};
+
 /**
  * Everything importable in these files, checked and rebuilt, and what was left out.
  *
  * `files` are already read as text: from a zip through `readZip(wantedInZip)`,
- * or picked directly. A `scriptura.json` wins when there is one (any other
- * `.json` picked on its own is tried as a backup if there is no such name);
- * otherwise each `.md` is a note. Throws `ImportError` (`bad-json`,
+ * or picked directly. A `scriptura.json` wins when there is one; a `.json` of
+ * any other name is tried as a backup only when it is the one file picked
+ * (otherwise it is listed as skipped, so a foreign file cannot take over).
+ * Without a backup each `.md` is a note. When a backup wins, `.md` files that
+ * are not the export's own `notes/` and `boards/` copies are listed as skipped
+ * (`not-markdown`: not read as notes). Throws `ImportError` (`bad-json`,
  * `not-a-backup`, `newer-backup`, `nothing-to-import`).
+ *
+ * `untitledWords`: every language's word for an untitled note, so an exported
+ * heading that is that word (in a file named `<id>.md`) is read as no title.
  */
 export function collectImport(
   files: { name: string; text: string }[],
   books: BookChapters,
-  opts: { now?: number; newId?: () => string } = {}
+  opts: { now?: number; newId?: () => string; untitledWords?: readonly string[] } = {}
 ): Incoming {
-  const ctx: Ctx = {
-    books,
-    now: opts.now ?? Date.now(),
-    newId: opts.newId ?? (() => crypto.randomUUID()),
-    skipped: [],
-  };
+  const ctx = makeCtx(books, opts.now ?? Date.now(), opts.newId ?? (() => crypto.randomUUID()));
+  const untitled = opts.untitledWords ?? DEFAULT_UNTITLED;
 
   const depth = (name: string) => name.split(/[\\/]/).length;
   const jsons = files.filter((f) => /\.json$/i.test(f.name)).sort((a, b) => depth(a.name) - depth(b.name));
-  const backup = jsons.find((f) => baseName(f.name) === BACKUP_FILE) ?? jsons[0];
+  const backup =
+    jsons.find((f) => baseName(f.name) === BACKUP_FILE) ?? (files.length === 1 ? jsons[0] : undefined);
 
   let incoming: Incoming;
   if (backup) {
+    for (const file of files) {
+      if (file === backup) continue;
+      if (/\.json$/i.test(file.name) || !isMirrorOfBackup(file.name)) {
+        skip(ctx, 'file', refOf(file.name, '?'), 'not-markdown');
+      }
+    }
     incoming = fromBackup(backup.text, ctx);
   } else {
     const notes: Note[] = [];
@@ -511,31 +601,31 @@ export function collectImport(
     for (const file of files) {
       const ref = refOf(file.name, '?');
       if (!/\.md$/i.test(file.name)) {
-        ctx.skipped.push({ kind: 'file', ref, reason: 'not-markdown' });
+        skip(ctx, 'file', ref, 'not-markdown');
         continue;
       }
       // Boards in an old export were bullet lists: no positions, sizes or colours to rebuild from.
       const parts = file.name.split(/[\\/]/);
       if (parts.length >= 2 && parts[parts.length - 2] === 'boards') {
-        ctx.skipped.push({ kind: 'board', ref, reason: 'board-without-data' });
+        skip(ctx, 'board', ref, 'board-without-data');
         continue;
       }
       if (notes.length >= IMPORT_LIMITS.notes) {
         over++;
         continue;
       }
-      const result = noteFromMarkdown(file.name, file.text, ctx);
+      const result = noteFromMarkdown(file.name, file.text, ctx, untitled);
       if (typeof result === 'string') {
-        ctx.skipped.push({ kind: 'note', ref, reason: result });
+        skip(ctx, 'note', ref, result);
       } else if (seen.has(result.note.id)) {
-        ctx.skipped.push({ kind: 'note', ref, reason: 'bad-record' });
+        skip(ctx, 'note', ref, 'bad-record');
       } else {
         seen.add(result.note.id);
         exported ||= result.exported;
         notes.push(result.note);
       }
     }
-    if (over > 0) ctx.skipped.push({ kind: 'note', ref: `+${over}`, reason: 'over-limit' });
+    if (over > 0) skip(ctx, 'note', `+${over}`, 'over-limit');
     incoming = {
       notes,
       boards: [],
@@ -545,6 +635,7 @@ export function collectImport(
       source: exported ? 'export-markdown' : 'markdown',
     };
   }
+  incoming.skipped = finishSkipped(ctx);
 
   const nothing =
     incoming.notes.length === 0 &&
@@ -561,7 +652,12 @@ export interface ImportPlan {
   notes: { add: Note[]; copies: Note[]; unchanged: number };
   boards: { add: Board[]; copies: Board[]; unchanged: number };
   highlights: { add: Highlight[]; kept: number };
-  colorLabels: { add: ColorLabels; kept: number };
+  /**
+   * `merged` is the whole record to write: the device's names with the fills
+   * added, so writing it never wipes a name the device has. `added` is how many
+   * colours were filled and `kept` how many the device already named.
+   */
+  colorLabels: { merged: ColorLabels; added: number; kept: number };
   skipped: Skipped[];
 }
 
@@ -573,31 +669,80 @@ const sameNode = (a: BoardNode, b: BoardNode): boolean => {
   return true;
 };
 
-const sameBoard = (device: Board, incoming: Board): boolean =>
-  cleanLine(device.name) === incoming.name &&
-  device.nodes.length === incoming.nodes.length &&
-  device.edges.length === incoming.edges.length &&
-  incoming.nodes.every((n, i) => sameNode(device.nodes[i], n)) &&
-  incoming.edges.every((e, i) => {
-    const d = device.edges[i];
-    return d.id === e.id && d.from === e.from && d.to === e.to && (d.label ?? undefined) === (e.label ?? undefined);
-  });
+/** Same name, cards and connections. Edge ids are not compared: they name nothing the reader sees. */
+const sameBoard = (a: Board, b: Board): boolean =>
+  a.name === b.name &&
+  a.nodes.length === b.nodes.length &&
+  a.edges.length === b.edges.length &&
+  a.nodes.every((n, i) => sameNode(n, b.nodes[i])) &&
+  a.edges.every((e, i) => e.from === b.edges[i].from && e.to === b.edges[i].to && e.label === b.edges[i].label);
+
+/**
+ * Rewrite the id inside every ```scriptura-board fence of a body.
+ *
+ * Walks lines the way the renderer does (`FENCE` from markdown.ts, which allows
+ * indentation, a space after the backticks and trailing spaces), so it touches
+ * exactly the fences that draw a board and never fence-like text in a line of
+ * prose. A fence is rewritten only if its one non-blank line is the id.
+ */
+function mapFenceIds(body: string, fn: (id: string) => string): string {
+  if (!body.includes(BOARD_FENCE)) return body;
+  const lines = body.split('\n');
+  let changed = false;
+  let i = 0;
+  while (i < lines.length) {
+    const open = FENCE.exec(lines[i]);
+    if (!open) {
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    while (j < lines.length && !FENCE.test(lines[j])) j++;
+    if (open[1] === BOARD_FENCE) {
+      const at: number[] = [];
+      for (let k = i + 1; k < j; k++) if (lines[k].trim() !== '') at.push(k);
+      if (at.length === 1) {
+        const id = lines[at[0]].trim();
+        const next = fn(id);
+        if (next !== id) {
+          lines[at[0]] = lines[at[0]].replace(id, next);
+          changed = true;
+        }
+      }
+    }
+    i = j + 1;
+  }
+  return changed ? lines.join('\n') : body;
+}
+
+const MASK = '\u0001';
+/** A body with its board ids blanked, so two notes compare by what they say rather than by which board copy they embed. */
+const maskFences = (body: string): string => mapFenceIds(body, (id) => (UUID.test(id) ? MASK : id));
 
 /**
  * What importing would do to this device, and nothing else.
  *
- * By id: a note or board the device does not have is added; one the device has,
- * with the same content, is unchanged; one that differs is added as a **copy
- * with a fresh id** (the device's own is never overwritten). References follow
- * the copies: a board's note cards, and the ```scriptura-board fences in the
- * bodies of notes that are added or copied. Highlights are by passage: new ones
+ * By id: a note or board the device does not have is added. One it has with
+ * the same content is unchanged. One that differs is added as a **copy with a
+ * fresh id**, unless the device already holds a note or board with that very
+ * content (an earlier import's copy): then it is unchanged, and whatever refers
+ * to it is pointed there, so importing the same file again changes nothing.
+ * Notes are compared with their board ids masked, boards with their note cards
+ * mapped, so a note and a board that refer to each other can be matched.
+ *
+ * The device's own boards are compared as the same checks would rebuild them
+ * (pass `books`), so importing a device's own backup finds nothing to change.
+ *
+ * References follow: a board's note cards, and the ```scriptura-board fences
+ * in notes that are added or copied. Plain `.md` files (fresh ids every read)
+ * match a device note by title and body. Highlights are by passage: new ones
  * are added, and a verse the device already marked keeps the device's colour.
  * A colour name fills only a colour the device has not named.
  */
 export function planImport(
   device: { notes: Note[]; boards: Board[]; highlights: Highlight[]; colorLabels: ColorLabels },
   incoming: Incoming,
-  opts: { newId?: () => string } = {}
+  opts: { newId?: () => string; books?: BookChapters } = {}
 ): ImportPlan {
   const mint = opts.newId ?? (() => crypto.randomUUID());
   const used = new Set<string>([
@@ -617,42 +762,84 @@ export function planImport(
     throw new Error('newId keeps returning ids already in use');
   };
 
+  /* Notes: where each incoming note ends up. */
   const deviceNotes = new Map(device.notes.map((n) => [n.id.toLowerCase(), n]));
-  const deviceBoards = new Map(device.boards.map((b) => [b.id.toLowerCase(), b]));
-
-  // First decide each note's and board's fate, then rewrite references, since
-  // a note refers to boards and a board to notes.
-  const noteCopies = new Map<string, string>();
-  const boardCopies = new Map<string, string>();
+  const noteIndex = new Map<string, { id: string; masked: string }[]>();
+  for (const n of device.notes) {
+    const masked = maskFences(cleanText(n.body));
+    const key = `${cleanLine(n.title)}\0${masked.length}`;
+    const list = noteIndex.get(key);
+    const entry = { id: n.id.toLowerCase(), masked };
+    if (list) list.push(entry);
+    else noteIndex.set(key, [entry]);
+  }
+  const noteTarget = new Map<string, string>();
   const noteFate = incoming.notes.map((note) => {
-    const have = deviceNotes.get(note.id);
-    if (!have) return 'add' as const;
-    if (cleanLine(have.title) === note.title && cleanText(have.body) === note.body) return 'same' as const;
-    noteCopies.set(note.id, fresh());
-    return 'copy' as const;
-  });
-  const boardFate = incoming.boards.map((board) => {
-    const have = deviceBoards.get(board.id);
-    if (!have) return 'add' as const;
-    if (sameBoard(have, board)) return 'same' as const;
-    boardCopies.set(board.id, fresh());
-    return 'copy' as const;
+    const sameId = deviceNotes.get(note.id);
+    const masked = maskFences(note.body);
+    const same = (noteIndex.get(`${note.title}\0${masked.length}`) ?? []).filter((e) => e.masked === masked);
+    const hit = same.find((e) => e.id === note.id) ?? (sameId || incoming.source === 'markdown' ? same[0] : undefined);
+    if (hit) {
+      noteTarget.set(note.id, hit.id);
+      return 'same' as const;
+    }
+    if (sameId) {
+      noteTarget.set(note.id, fresh());
+      return 'copy' as const;
+    }
+    noteTarget.set(note.id, note.id);
+    return 'add' as const;
   });
 
-  const remapBody = (body: string): string =>
-    body.replace(new RegExp('```' + BOARD_FENCE + '\\n([\\s\\S]*?)\\n?```', 'g'), (whole, id: string) => {
-      const to = boardCopies.get(id.trim().toLowerCase());
-      return to ? whole.replace(id.trim(), to) : whole;
-    });
+  /* Boards, with their note cards pointed at where the notes ended up. */
+  const bookCtx = makeCtx(opts.books ?? null, Date.now(), () => 'x');
+  const deviceBoards = new Map(device.boards.map((b) => [b.id.toLowerCase(), b]));
+  const boardKey = (b: Board) => `${b.name}\0${b.nodes.length}\0${b.edges.length}`;
+  const boardIndex = new Map<string, { id: string; board: Board }[]>();
+  for (const raw of device.boards) {
+    const checked = checkBoard(raw, bookCtx, new Set());
+    const board = typeof checked === 'string' ? raw : checked;
+    const list = boardIndex.get(boardKey(board));
+    const entry = { id: raw.id.toLowerCase(), board };
+    if (list) list.push(entry);
+    else boardIndex.set(boardKey(board), [entry]);
+  }
+  const pointed = incoming.boards.map(
+    (b): Board => ({
+      ...b,
+      nodes: b.nodes.map((n) => (n.noteId === undefined ? { ...n } : { ...n, noteId: noteTarget.get(n.noteId) ?? n.noteId })),
+      edges: b.edges.map((e) => ({ ...e })),
+    })
+  );
+  const boardTarget = new Map<string, string>();
+  const boardFate = pointed.map((board) => {
+    const sameId = deviceBoards.get(board.id);
+    const same = (boardIndex.get(boardKey(board)) ?? []).filter((e) => sameBoard(e.board, board));
+    const hit = same.find((e) => e.id === board.id) ?? (sameId ? same[0] : undefined);
+    if (hit) {
+      boardTarget.set(board.id, hit.id);
+      return 'same' as const;
+    }
+    if (sameId) {
+      boardTarget.set(board.id, fresh());
+      return 'copy' as const;
+    }
+    boardTarget.set(board.id, board.id);
+    return 'add' as const;
+  });
 
   const plan: ImportPlan = {
     notes: { add: [], copies: [], unchanged: 0 },
     boards: { add: [], copies: [], unchanged: 0 },
     highlights: { add: [], kept: 0 },
-    colorLabels: { add: {}, kept: 0 },
+    colorLabels: { merged: {}, added: 0, kept: 0 },
     skipped: incoming.skipped,
   };
 
+  const pointFence = (id: string): string => {
+    const lower = id.toLowerCase();
+    return boardTarget.get(lower) ?? (UUID.test(id) ? lower : id);
+  };
   incoming.notes.forEach((note, i) => {
     const fate = noteFate[i];
     if (fate === 'same') {
@@ -660,34 +847,22 @@ export function planImport(
       return;
     }
     const out: Note = {
-      id: fate === 'copy' ? noteCopies.get(note.id)! : note.id,
+      id: noteTarget.get(note.id)!,
       title: note.title,
-      body: remapBody(note.body),
+      body: mapFenceIds(note.body, pointFence),
       created: note.created,
       updated: note.updated,
     };
     (fate === 'copy' ? plan.notes.copies : plan.notes.add).push(out);
   });
 
-  incoming.boards.forEach((board, i) => {
+  pointed.forEach((board, i) => {
     const fate = boardFate[i];
     if (fate === 'same') {
       plan.boards.unchanged++;
       return;
     }
-    const out: Board = {
-      id: fate === 'copy' ? boardCopies.get(board.id)! : board.id,
-      name: board.name,
-      nodes: board.nodes.map((n) => {
-        const copy: BoardNode = { ...n };
-        if (n.noteId !== undefined) copy.noteId = noteCopies.get(n.noteId) ?? n.noteId;
-        return copy;
-      }),
-      edges: board.edges.map((e) => ({ ...e })),
-      created: board.created,
-      updated: board.updated,
-    };
-    (fate === 'copy' ? plan.boards.copies : plan.boards.add).push(out);
+    (fate === 'copy' ? plan.boards.copies : plan.boards.add).push({ ...board, id: boardTarget.get(board.id)! });
   });
 
   const held = new Set(device.highlights.map((h) => highlightId(h)));
@@ -696,12 +871,19 @@ export function planImport(
     else plan.highlights.add.push({ ...h });
   }
 
+  const merged: ColorLabels = {};
   for (const color of HIGHLIGHT_COLORS) {
-    const label = incoming.colorLabels[color];
-    if (label === undefined) continue;
-    if (device.colorLabels[color]?.trim()) plan.colorLabels.kept++;
-    else plan.colorLabels.add[color] = label;
+    const have = device.colorLabels[color];
+    const theirs = incoming.colorLabels[color];
+    if (have !== undefined) merged[color] = have;
+    if (theirs === undefined) continue;
+    if (have?.trim()) plan.colorLabels.kept++;
+    else {
+      merged[color] = theirs;
+      plan.colorLabels.added++;
+    }
   }
+  plan.colorLabels.merged = merged;
 
   return plan;
 }

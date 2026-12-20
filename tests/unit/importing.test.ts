@@ -181,7 +181,7 @@ describe('boards', () => {
     expect(got.edges).toEqual([{ id: 'e', from: 'a', to: 'b', label: 'L' }]);
   });
   test('a bad id or name skips the board', () => {
-    const got = collect({ boards: [board({ id: 'x' }), board({ id: D, name: 3 }), board({ id: B, name: 'y'.repeat(301) }), board()] });
+    const got = collect({ boards: [board({ id: 'x' }), board({ id: D, name: 3 }), board({ id: B, name: 'y'.repeat(IMPORT_LIMITS.titleChars + 1) }), board()] });
     expect(got.boards).toHaveLength(1);
     expect(got.skipped.map((s) => s.reason)).toEqual(['bad-id', 'bad-record', 'too-long']);
   });
@@ -204,22 +204,27 @@ describe('boards', () => {
         { id: 'nid', kind: 'note', x: 0, y: 0, noteId: 'nope' },
         { id: 'kind', kind: 'image', x: 0, y: 0 },
         { id: 'txt', kind: 'text', x: 0, y: 0, text: 'x'.repeat(IMPORT_LIMITS.bodyChars + 1) },
-        { id: 'ttl', kind: 'text', x: 0, y: 0, title: 'x'.repeat(301) },
+        { id: 'ttl', kind: 'text', x: 0, y: 0, title: 'x'.repeat(IMPORT_LIMITS.titleChars + 1) },
         'junk',
       ],
       edges: [
         { id: 'e1', from: 'ok', to: 'dup' },
         { id: 'e2', from: 'ok', to: 'far' },
         { id: 'e3', from: 'ghost', to: 'ok' },
-        { id: 'e4', from: 'ok', to: 'ok', label: 'z'.repeat(301) },
+        { id: 'e4', from: 'ok', to: 'ok', label: 'z'.repeat(IMPORT_LIMITS.titleChars + 1) },
         { id: 'e1', from: 'dup', to: 'ok' },
         { from: 'ok', to: 'dup' },
         7,
       ],
     });
     const got = collect({ boards: [b] }).boards[0];
-    expect(got.nodes.map((n) => n.id)).toEqual(['ok', 'dup']);
+    // A bad size or colour only loses the field; the card stays.
+    expect(got.nodes.map((n) => n.id)).toEqual(['ok', 'dup', 'bigw', 'negh', 'colour']);
+    expect(got.nodes[2]).not.toHaveProperty('w');
+    expect(got.nodes[3]).not.toHaveProperty('h');
+    expect(got.nodes[4]).not.toHaveProperty('color');
     expect(got.edges).toHaveLength(3);
+    expect(collect({ boards: [b] }).skipped).toEqual([{ kind: 'board', ref: C, reason: 'bad-record' }]);
     expect(got.edges.map((e) => `${e.from}>${e.to}`)).toEqual(['ok>dup', 'dup>ok', 'ok>dup']);
     expect(new Set(got.edges.map((e) => e.id)).size).toBe(3);
   });
@@ -271,8 +276,10 @@ describe('hostile JSON', () => {
     clean();
   });
 
-  test('inherited names are never read: only own fields count', () => {
-    expect(code(() => collectImport([{ name: BACKUP_FILE, text: '{"format":"scriptura-backup","version":1,"notes":"x"}' }], books))).toBe('nothing-to-import');
+  test('a notes list that is not a list is reported and read as empty', () => {
+    const got = collect({ notes: 'x', highlights: [hl()] });
+    expect(got.notes).toEqual([]);
+    expect(got.skipped).toEqual([{ kind: 'file', ref: 'notes', reason: 'bad-record' }]);
   });
 });
 
@@ -313,7 +320,9 @@ describe('Markdown', () => {
 
   test('the untitled word is not a title: the file name decides', () => {
     const text = `# Sin t\u00edtulo\n\n<!-- scriptura:note ${A} updated:${new Date(NOW).toISOString()} -->\n\nbody\n`;
-    expect(collectImport([{ name: `notes/${A}.md`, text }], books, { now: NOW }).notes[0].title).toBe('');
+    expect(collectImport([{ name: `notes/${A}.md`, text }], books, { now: NOW, untitledWords: ['Sin t\u00edtulo'] }).notes[0].title).toBe('');
+    // Not a known untitled word: the heading is the title, whatever the file is called.
+    expect(collectImport([{ name: `notes/${A}.md`, text }], books, { now: NOW }).notes[0].title).toBe('Sin t\u00edtulo');
     expect(collectImport([{ name: `notes/Other.md`, text }], books, { now: NOW }).notes[0].title).toBe('Sin t\u00edtulo');
   });
 
@@ -367,13 +376,16 @@ describe('Markdown', () => {
       [
         { name: 'a.md', text: '# ok\n\nfine' },
         { name: 'b.md', text: 'x'.repeat(IMPORT_LIMITS.bodyChars + 1) },
-        { name: 'c.md', text: '# ' + 'y'.repeat(301) + '\n\nz' },
+        { name: 'c.md', text: '# ' + 'y'.repeat(IMPORT_LIMITS.titleChars + 1) + '\n\nz' },
       ],
       books,
       { now: NOW }
     );
-    expect(got.notes).toHaveLength(1);
-    expect(got.skipped.map((s) => s.reason)).toEqual(['too-long', 'too-long']);
+    // The body too long is skipped; a heading too long stays in the body and the file name titles it.
+    expect(got.notes).toHaveLength(2);
+    expect(got.notes[1].title).toBe('c');
+    expect(got.notes[1].body.startsWith('# yyy')).toBe(true);
+    expect(got.skipped.map((s) => s.reason)).toEqual(['too-long']);
   });
 
   test('a scriptura.json wins over the Markdown beside it', async () => {
@@ -513,7 +525,7 @@ describe('planImport', () => {
       dev({ colorLabels: { amber: 'Mine', rose: '  ' } }),
       inc({ colorLabels: { amber: 'Theirs', rose: 'Filled', sky: 'New' } })
     );
-    expect(plan.colorLabels).toEqual({ add: { rose: 'Filled', sky: 'New' }, kept: 1 });
+    expect(plan.colorLabels).toEqual({ merged: { amber: 'Mine', rose: 'Filled', sky: 'New' }, added: 2, kept: 1 });
   });
 
   test('skipped is passed through', () => {
@@ -535,19 +547,275 @@ describe('planImport', () => {
     expect(first.notes.add).toEqual(source.notes);
     expect(first.boards.add).toEqual(source.boards);
     expect(first.highlights.add).toEqual(source.highlights);
-    expect(first.colorLabels.add).toEqual(source.colorLabels);
+    expect(first.colorLabels.merged).toEqual(source.colorLabels);
     expect(first.notes.copies.length + first.boards.copies.length).toBe(0);
 
-    const second = planImport({ notes: first.notes.add, boards: first.boards.add, highlights: first.highlights.add, colorLabels: first.colorLabels.add }, incoming);
+    const second = planImport({ notes: first.notes.add, boards: first.boards.add, highlights: first.highlights.add, colorLabels: first.colorLabels.merged }, incoming);
     expect(second.notes).toEqual({ add: [], copies: [], unchanged: 2 });
     expect(second.boards).toEqual({ add: [], copies: [], unchanged: 1 });
     expect(second.highlights).toEqual({ add: [], kept: 1 });
-    expect(second.colorLabels).toEqual({ add: {}, kept: 1 });
+    expect(second.colorLabels).toEqual({ merged: { amber: 'Promises' }, added: 0, kept: 1 });
   });
 
   test('toBackup output reads back through JSON as the same plan input', () => {
     const b = toBackup({ notes: [n(A, 't', 'b')], boards: [], highlights: [], colorLabels: {} }, new Date(NOW));
     const got = collectImport([{ name: BACKUP_FILE, text: JSON.stringify(b) }], books, { now: NOW });
     expect(got.notes).toEqual(b.notes);
+  });
+});
+
+/* ── Review round: re-import, own backups, caps, fences, picks ───────────── */
+
+describe('review round', () => {
+  const fence = (id: string) => '```scriptura-board\n' + id + '\n```';
+  const E = '55555555-5555-4555-8555-555555555555';
+  type Device = Parameters<typeof planImport>[0];
+  const seqId = () => {
+    let n = 0;
+    return () => `99999999-9999-4999-8999-${String(++n).padStart(12, '0')}`;
+  };
+  const merge = (d: Device, p: ReturnType<typeof planImport>): Device => ({
+    notes: [...d.notes, ...p.notes.add, ...p.notes.copies],
+    boards: [...d.boards, ...p.boards.add, ...p.boards.copies],
+    highlights: [...d.highlights, ...p.highlights.add],
+    colorLabels: p.colorLabels.merged,
+  });
+  const empty = (): Device => ({ notes: [], boards: [], highlights: [], colorLabels: {} });
+
+  test('B1: a conflicting file imported three times adds its copies once (backup)', () => {
+    const file = JSON.stringify({
+      ...FORMAT,
+      notes: [{ id: A, title: 'T', body: 'theirs\n\n' + fence(C), created: NOW - 9, updated: NOW - 8 }],
+      boards: [{ id: C, name: 'B', nodes: [{ id: 'k', kind: 'note', x: 0, y: 0, noteId: A }], edges: [], created: NOW - 9, updated: NOW - 8 }],
+    });
+    const inc = collectImport([{ name: BACKUP_FILE, text: file }], books, { now: NOW });
+    const newId = seqId();
+    let device: Device = { ...empty(), notes: [{ id: A, title: 'T', body: 'mine', created: NOW - 9, updated: NOW - 8 }] };
+    const counts: number[][] = [];
+    for (let round = 1; round <= 3; round++) {
+      const p = planImport(device, inc, { newId, books });
+      counts.push([p.notes.add.length, p.notes.copies.length, p.notes.unchanged, p.boards.add.length, p.boards.copies.length, p.boards.unchanged]);
+      device = merge(device, p);
+    }
+    expect(counts).toEqual([
+      [0, 1, 0, 1, 0, 0],
+      [0, 0, 1, 0, 0, 1],
+      [0, 0, 1, 0, 0, 1],
+    ]);
+    expect(device.notes).toHaveLength(2);
+    expect(device.boards).toHaveLength(1);
+  });
+
+  test('B1: a conflict where the board is copied too settles after one round', () => {
+    const inc = collectImport(
+      [{ name: BACKUP_FILE, text: backupText({
+        notes: [{ id: A, title: 'T', body: 'theirs\n\n' + fence(C), created: NOW - 9, updated: NOW - 8 }],
+        boards: [{ id: C, name: 'B', nodes: [{ id: 'k', kind: 'note', x: 0, y: 0, noteId: A }], edges: [], created: NOW - 9, updated: NOW - 8 }],
+      }) }],
+      books,
+      { now: NOW }
+    );
+    const newId = seqId();
+    let device: Device = {
+      notes: [{ id: A, title: 'T', body: 'mine', created: NOW - 9, updated: NOW - 8 }],
+      boards: [{ id: C, name: 'Other', nodes: [], edges: [], created: NOW - 9, updated: NOW - 8 }],
+      highlights: [],
+      colorLabels: {},
+    };
+    const first = planImport(device, inc, { newId, books });
+    expect([first.notes.copies.length, first.boards.copies.length]).toEqual([1, 1]);
+    // The copied note points at the copied board, and the copied board at the copied note.
+    expect(first.notes.copies[0].body).toBe('theirs\n\n' + fence(first.boards.copies[0].id));
+    expect(first.boards.copies[0].nodes[0].noteId).toBe(first.notes.copies[0].id);
+    device = merge(device, first);
+    for (let round = 2; round <= 3; round++) {
+      const p = planImport(device, inc, { newId, books });
+      expect([p.notes.add.length, p.notes.copies.length, p.boards.add.length, p.boards.copies.length]).toEqual([0, 0, 0, 0]);
+      expect([p.notes.unchanged, p.boards.unchanged]).toEqual([1, 1]);
+      device = merge(device, p);
+    }
+  });
+
+  test('B1: an old export with board fences also settles (Markdown path)', () => {
+    const stamp = new Date(NOW).toISOString();
+    const md = [
+      { name: 'notes/T.md', text: `# T\n\n<!-- scriptura:note ${A} updated:${stamp} -->\n\ntheirs\n\n${fence(C)}\n` },
+    ];
+    const inc = collectImport(md, books, { now: NOW });
+    const newId = seqId();
+    let device: Device = { ...empty(), notes: [{ id: A, title: 'T', body: 'mine', created: NOW - 9, updated: NOW - 8 }] };
+    for (let round = 1; round <= 3; round++) {
+      const p = planImport(device, inc, { newId, books });
+      expect([p.notes.copies.length, p.notes.unchanged]).toEqual(round === 1 ? [1, 0] : [0, 1]);
+      device = merge(device, p);
+    }
+    expect(device.notes).toHaveLength(2);
+  });
+
+  test('plain Markdown imported twice is unchanged the second time', () => {
+    const files = [{ name: 'Sermon.md', text: '# Sermon\n\nwords here\n' }];
+    let device = empty();
+    for (let round = 1; round <= 3; round++) {
+      const inc = collectImport(files, books, { now: NOW });
+      const p = planImport(device, inc, { books });
+      expect([p.notes.add.length, p.notes.unchanged]).toEqual(round === 1 ? [1, 0] : [0, 1]);
+      device = merge(device, p);
+    }
+    expect(device.notes).toHaveLength(1);
+  });
+
+  test('B2: a device\'s own messy notes and boards import as unchanged', async () => {
+    const messy: Device = {
+      notes: [{ id: A, title: 'Cafe\u0301\u0007', body: 'a\r\nb\u000cc\rd', created: NOW - 5, updated: NOW - 4 }],
+      boards: [
+        {
+          id: C,
+          name: 'Cafe\u0301 board',
+          nodes: [
+            { id: 'a', kind: 'text', x: 0, y: 0, text: 'line\r\nx\u000c', title: 'Cafe\u0301' },
+            { id: 'b', kind: 'text', x: 5, y: 5, title: 'T'.repeat(IMPORT_LIMITS.titleChars + 5) },
+            { id: 'c', kind: 'text', x: 5, y: 5, w: 1e9 },
+          ],
+          edges: [{ id: 'e', from: 'a', to: 'a', label: 'l\u0007' }],
+          created: NOW - 9,
+          updated: NOW - 8,
+        },
+      ],
+      highlights: [],
+      colorLabels: {},
+    };
+    const files = await entries(exportNotes(messy.notes, messy.boards));
+    const inc = collectImport(files, books, { now: NOW });
+    const p = planImport(messy, inc, { books });
+    expect(p.notes).toEqual({ add: [], copies: [], unchanged: 1 });
+    expect(p.boards).toEqual({ add: [], copies: [], unchanged: 1 });
+  });
+
+  test('long titles up to the limit survive their own backup', () => {
+    const long = 'L'.repeat(IMPORT_LIMITS.titleChars);
+    expect(IMPORT_LIMITS.titleChars).toBe(1000);
+    const got = collect({ notes: [note({ title: long })], boards: [board({ name: long })] });
+    expect(got.skipped).toEqual([]);
+  });
+
+  test('the Skipped list is capped, and 2,000,000 junk highlights stay fast', () => {
+    const t0 = Date.now();
+    const junk = '{"format":"scriptura-backup","version":1,"highlights":[' + Array(2_000_000).fill('0').join(',') + `],"notes":[{"id":"${A}","title":"t","body":"b"}]}`;
+    const got = collectImport([{ name: BACKUP_FILE, text: junk }], books, { now: NOW });
+    expect(got.skipped).toHaveLength(51);
+    expect(got.skipped[50]).toEqual({ kind: 'highlight', ref: '+1999950', reason: 'bad-record' });
+    expect(Date.now() - t0).toBeLessThan(10000);
+  });
+
+  test('a foreign .json does not take over; one picked alone is tried as a backup', () => {
+    const stamp = new Date(NOW).toISOString();
+    const md = { name: `notes/T.md`, text: `# T\n\n<!-- scriptura:note ${A} updated:${stamp} -->\n\nb\n` };
+    const foreign = { name: 'package.json', text: backupText({ notes: [note({ id: B })] }) };
+    const got = collectImport([md, foreign], books, { now: NOW });
+    expect(got.source).toBe('export-markdown');
+    expect(got.notes.map((x) => x.id)).toEqual([A]);
+    expect(got.skipped).toEqual([{ kind: 'file', ref: 'package.json', reason: 'not-markdown' }]);
+    expect(collectImport([{ name: 'scriptura (1).json', text: foreign.text }], books, { now: NOW }).source).toBe('backup');
+  });
+
+  test('a backup picked with .md files lists the ones it shadows, but not the export\'s own copies', () => {
+    const got = collectImport(
+      [
+        { name: BACKUP_FILE, text: backupText({ notes: [note()] }) },
+        { name: 'folder/notes/T.md', text: '# T' },
+        { name: 'boards/B.md', text: '# B' },
+        { name: 'loose.md', text: '# L' },
+        { name: 'other.json', text: '{}' },
+      ],
+      books,
+      { now: NOW }
+    );
+    expect(got.skipped).toEqual([
+      { kind: 'file', ref: 'loose.md', reason: 'not-markdown' },
+      { kind: 'file', ref: 'other.json', reason: 'not-markdown' },
+    ]);
+  });
+
+  test('a scriptura.json starting with a BOM is read', () => {
+    const got = collectImport([{ name: BACKUP_FILE, text: '\uFEFF' + backupText({ notes: [note()] }) }], books, { now: NOW });
+    expect(got.notes).toHaveLength(1);
+  });
+
+  test('a UUID with a prefix or suffix is a bad id; duplicate board ids keep the first', () => {
+    const got = collect({
+      notes: [note({ id: 'x' + A }), note({ id: A + 'x' }), note({ id: ' ' + A })],
+      boards: [board({ name: 'one' }), board({ name: 'two' })],
+    });
+    expect(got.skipped.map((s) => s.reason)).toEqual(['bad-id', 'bad-id', 'bad-id', 'bad-record']);
+    expect(got.boards.map((b) => b.name)).toEqual(['one']);
+  });
+
+  test('a card id that cleans to nothing drops the card and says so', () => {
+    const got = collect({ boards: [board({ nodes: [{ id: '\u0001', kind: 'text', x: 0, y: 0 }, { id: 'ok', kind: 'text', x: 0, y: 0 }] })] });
+    expect(got.boards[0].nodes.map((n) => n.id)).toEqual(['ok']);
+    expect(got.skipped).toEqual([{ kind: 'board', ref: C, reason: 'bad-record' }]);
+  });
+
+  test('a board whose nodes are not a list is kept and reported', () => {
+    const got = collect({ boards: [{ id: C, name: 'B', nodes: 'junk', edges: 5 }] });
+    expect(got.boards).toHaveLength(1);
+    expect(got.skipped).toEqual([{ kind: 'board', ref: C, reason: 'bad-record' }]);
+  });
+
+  test('skip refs lose bidi controls; highlight refs come from the anchor', () => {
+    const got = collectImport(
+      [{ name: 'a\u202Egnp.md\u200F', text: 'x' }, { name: 'p.png', text: '' }, { name: 'keep.md', text: 'ok' }],
+      books,
+      { now: NOW }
+    );
+    expect(got.skipped.map((s) => s.ref)).toEqual(['agnp.md', 'p.png']);
+    const hs = collect({ notes: [note()], highlights: [hl({ id: 'spoof', book_slug: 'nowhere', chapter: 2, verse: 3 })] });
+    expect(hs.skipped).toEqual([{ kind: 'highlight', ref: 'nowhere:2:3', reason: 'unknown-book' }]);
+    const files = collectImport([{ name: 'x\u202Ey.png', text: '' }, { name: 'a.md', text: 'ok' }], books, { now: NOW });
+    expect(files.skipped[0].ref).toBe('xy.png');
+    expect(files.notes[0].title).toBe('a');
+  });
+
+  describe('board fences are remapped as the renderer reads them', () => {
+    const run = (body: string) => {
+      const device: Device = { ...empty(), boards: [{ id: C, name: 'X', nodes: [], edges: [], created: NOW, updated: NOW }] };
+      const incoming: Incoming = {
+        notes: [{ id: A, title: 't', body, created: NOW, updated: NOW }],
+        boards: [{ id: C, name: 'Y', nodes: [], edges: [], created: NOW, updated: NOW }],
+        highlights: [], colorLabels: {}, skipped: [], source: 'backup',
+      };
+      const p = planImport(device, incoming, { newId: seqId() });
+      return { body: p.notes.add[0].body, copy: p.boards.copies[0].id };
+    };
+    test.each([
+      ['plain', '```scriptura-board\nID\n```'],
+      ['trailing space after the language', '```scriptura-board \nID\n```'],
+      ['a space after the backticks', '``` scriptura-board\nID\n```'],
+      ['indented', '  ```scriptura-board\n  ID  \n  ```'],
+      ['upper-case id', '```scriptura-board\nID_UPPER\n```'],
+    ])('%s', (_name, template) => {
+      const { body, copy } = run('before\n' + template.replace('ID_UPPER', C.toUpperCase()).replace('ID', C) + '\nafter');
+      expect(body).toContain(copy);
+      expect(body.toLowerCase()).not.toContain(C);
+      expect(body).not.toContain(C.toUpperCase());
+    });
+    test('an unclosed fence at the end of the body is a board, as the renderer reads it', () => {
+      const { body, copy } = run('before\n```scriptura-board\n' + C);
+      expect(body).toBe('before\n```scriptura-board\n' + copy);
+    });
+    test('fence-like text inside a line of prose is left alone', () => {
+      const prose = 'inline ```scriptura-board\n' + C + '\n``` mid-line';
+      expect(run(prose).body).toBe(prose);
+    });
+    test('a fence of another language and an id of a board not copied are left alone', () => {
+      const body = '```js\n' + C + '\n```\n\n```scriptura-board\n' + E + '\n```';
+      expect(run(body).body).toBe(body);
+    });
+    test('a body of 200,000 characters of unclosed openers is fast', () => {
+      const body = '```scriptura-board\n'.repeat(10000);
+      const t = Date.now();
+      run(body);
+      expect(Date.now() - t).toBeLessThan(2000);
+    });
   });
 });

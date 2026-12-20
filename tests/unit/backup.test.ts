@@ -73,6 +73,15 @@ describe('the export zip', () => {
     const plain = await entries(exportNotes(notes, boards));
     expect(found.filter((e) => e.name === BACKUP_FILE)).toHaveLength(1);
     expect(mdNames).toEqual([...mirrorFiles(notes).values()].map((f) => `notes/${f.name}`).concat('boards/Map.md'));
+    // Golden: the .md format itself, so a change to it fails here.
+    const john = found.find((e) => e.name === `notes/John 3.md`)!;
+    expect(john.text).toBe(
+      `# John 3\n\n<!-- scriptura:note ${A} updated:${new Date(NOW - 1000).toISOString()} -->\n\n${notes[0].body}\n`
+    );
+    const untitled = found.find((e) => e.name === `notes/${B}.md`)!;
+    expect(untitled.text).toBe(
+      `# Untitled note\n\n<!-- scriptura:note ${B} updated:${new Date(NOW - 8000).toISOString()} -->\n\nuntitled  \nwith trailing spaces\n`
+    );
     // The .md files are byte-identical with and without the backup's data.
     expect(found.filter((e) => e.name !== BACKUP_FILE)).toEqual(plain.filter((e) => e.name !== BACKUP_FILE));
   });
@@ -83,6 +92,11 @@ describe('the export zip', () => {
     expect(backup.notes).toHaveLength(2);
     expect(backup.highlights).toEqual([]);
     expect(backup.colorLabels).toEqual({});
+  });
+
+  test('the backup is written compact', async () => {
+    const text = (await entries(zip())).find((e) => e.name === BACKUP_FILE)!.text;
+    expect(text).not.toContain('\n');
   });
 
   test('round trip: backup to collectImport loses nothing', async () => {
@@ -102,6 +116,6 @@ describe('the export zip', () => {
     expect(plan.notes).toEqual({ add: [], copies: [], unchanged: 2 });
     expect(plan.boards).toEqual({ add: [], copies: [], unchanged: 1 });
     expect(plan.highlights).toEqual({ add: [], kept: 2 });
-    expect(plan.colorLabels).toEqual({ add: {}, kept: 2 });
+    expect(plan.colorLabels).toEqual({ merged: colorLabels, added: 0, kept: 2 });
   });
 });

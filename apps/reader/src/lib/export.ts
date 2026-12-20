@@ -66,9 +66,9 @@ export function exportNotes(
       name: `boards/${boardNames.get(board)!}`,
       content: boardToMarkdown(board, name, words),
     })),
-    // The lossless copy import reads. The files above are for reading; this is
+    // The lossless copy import reads, written compact: 40,000 highlights pretty-printed passed the zip reader's per-entry limit. The files above are for reading; this is
     // for restoring (positions, sizes, highlights and colour names are only here).
-    { name: BACKUP_FILE, content: JSON.stringify(toBackup({ notes, boards, highlights, colorLabels }), null, 2) },
+    { name: BACKUP_FILE, content: JSON.stringify(toBackup({ notes, boards, highlights, colorLabels })) },
   ]);
 }
 
