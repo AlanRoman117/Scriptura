@@ -7,6 +7,12 @@ suffix and is published as a GitHub pre-release.
 
 ## [Unreleased]
 
+## [0.1.0-preview.24] - 2026-12-20
+
+The twenty-fourth preview adds import. A Scriptura export can now be brought
+back on another device, or on the same one, without anything already there
+being changed or lost. It has new texts for reviewers.
+
 ### Added
 
 - Import. Settings has an **Import** button beside Export. Pick a Scriptura
@@ -667,6 +673,7 @@ interface in Spanish, French and Japanese.
 - **Checks by hand** on real phones, with screen readers, and in Windows high-contrast mode.
 - **Planned, not built:** GraphQL, the hosted JSON API and the AWS deployment.
 
+[0.1.0-preview.24]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.24
 [0.1.0-preview.23]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.23
 [0.1.0-preview.22]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.22
 [0.1.0-preview.21]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.21
