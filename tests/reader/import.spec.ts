@@ -369,8 +369,10 @@ test.describe('import', () => {
     await expect(page.getByTestId('import-confirm')).toHaveText('Importing…');
     await expect(page.getByTestId('import-confirm')).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByTestId('import-confirm')).toBeFocused();
+    // Back to back, with nothing in between: Chrome lets a page cancel only the first Escape,
+    // and any click or key between the two gives the page a fresh user activation, which lets
+    // it cancel the second as well and hides the bug this guards against.
     await page.keyboard.press('Escape');
-    await page.getByTestId('import-lede').click();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('import-preview')).toHaveJSProperty('open', true);
     await expect(page.getByTestId('import-result')).toBeVisible({ timeout: 15_000 });
@@ -503,5 +505,22 @@ test.describe('import', () => {
       await expect(page.getByTestId('import-result'), c.name).toBeVisible();
       await page.context().close();
     }
+  });
+
+  test('a blank colour name on the device is filled in on screen too, and survives the next rename', async ({ browser, baseURL }) => {
+    const zip = await sampleExport(browser, baseURL);
+    const page = await freshPage(browser, baseURL);
+    await seed(page, { colorLabels: { amber: '' } });
+    await pickFiles(page, [zipFile(zip)]);
+    await page.getByTestId('import-confirm').click();
+    await expect(page.getByTestId('import-result')).toBeVisible();
+    await page.getByTestId('settings-close').click();
+    await expect(page.getByTestId('verse-1')).toHaveAccessibleName(/Covenant promises \(amber\)/);
+    // Naming another colour saves the labels as the screen has them.
+    await page.getByTestId('marks-open').click();
+    await page.getByTestId('marks-label-rose').fill('Mine');
+    await expect.poll(async () => (await stored(page)).colorLabels?.rose).toBe('Mine');
+    expect((await stored(page)).colorLabels?.amber).toBe('Covenant promises');
+    await page.context().close();
   });
 });

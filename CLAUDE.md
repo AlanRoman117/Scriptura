@@ -189,7 +189,7 @@ The path-traversal regression lives in **both** suites on purpose: it is a secur
 
 ⚠️ **A raw socket is required to test encoded paths.** Every HTTP client normalises a URL before sending, so `/translations/%2e%2e` is collapsed to `/` client-side and never reaches the server. `tests/contract/errors.spec.ts` has a `rawGet()` helper that writes the request line verbatim.
 
-Jest with ts-jest. Config in root `jest.config.ts`. **2,191 jest tests, plus 1,406 Playwright** (50 contract, 819 reader, 505 reader-touch, 2 reader-dev, 30 site).
+Jest with ts-jest. Config in root `jest.config.ts`. **2,191 jest tests, plus 1,407 Playwright** (50 contract, 820 reader, 505 reader-touch, 2 reader-dev, 30 site).
 - `tests/unit/` — canon completeness (`validate`), type conformance (`core`), and book-key normalization (`books.test.ts`, including the Japanese-dakuten regression).
 - `tests/integration/api.test.ts` — drives `createRouter` directly. It is framework-agnostic, so there is no HTTP server, no supertest, no port. Covers every route, book resolution in five languages, error bodies, and pagination.
 - `tests/integration/static-parity.test.ts` — runs `build-static-api.mjs` over a two-book slice and asserts each emitted file deep-equals the router's body for the same path. **This is the anti-drift mechanism between the two serving paths.**

@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { Persistence } from './DurabilityBanner';
+import { announce } from '../lib/announce';
 import { useDismissable, useReturnFocus } from '../lib/focus';
 import { useIsNarrow } from '../lib/viewport';
 import { TOOLS } from '../lib/webmcp';
@@ -82,6 +83,7 @@ export function SettingsPanel({
   // "Reading…" meanwhile, and it is a matter of a moment.
   const close = () => {
     if (importFlow.busy === 'idle') onClose();
+    else announce(importFlow.busy === 'writing' ? t.importer.importing : t.importer.reading, { force: true });
   };
   // Only mounted while open: Escape closes it, and focus returns to the chip
   // that opened it when it unmounts (2.4.3).

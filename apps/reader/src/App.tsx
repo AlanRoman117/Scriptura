@@ -59,6 +59,7 @@ import {
   deleteNote as removeNote,
   colorLabel,
   markVerses,
+  HIGHLIGHT_COLORS,
   type GroupMarkHistory,
   toggleHighlight,
   type ColorLabels,
@@ -980,7 +981,16 @@ export function App() {
       const ids = new Set(cur.map((h) => h.id));
       return [...cur, ...plan.highlights.add.filter((h) => !ids.has(h.id))];
     });
-    if (Object.keys(plan.fill).length > 0) setColorLabels((cur) => ({ ...plan.fill, ...cur }));
+    if (Object.keys(plan.fill).length > 0) {
+      // The plan's own rule: a colour with no name, or a blank one, is unnamed.
+      setColorLabels((cur) => {
+        const next = { ...cur };
+        for (const color of HIGHLIGHT_COLORS) {
+          if (plan.fill[color] !== undefined && !cur[color]?.trim()) next[color] = plan.fill[color];
+        }
+        return next;
+      });
+    }
     if (mirroringNow.current && fresh.length > 0) {
       void mirrorNotes([...notesNow.current, ...fresh], wordsNow.current.cards);
     }
