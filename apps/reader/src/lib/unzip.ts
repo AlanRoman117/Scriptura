@@ -141,14 +141,14 @@ export async function readZip(
     if (rec.method !== 0 && rec.method !== 8) {
       throw new ImportError('unsupported-zip', `method ${rec.method}: ${shown(rec.name)}`);
     }
-    // Two backups in one archive cannot both be the real one, and picking by
+    // Two backups in one archive cannot both be the real one, wherever each
+    // sits (`a/scriptura.json` beside `b/scriptura.json` too), and picking by
     // order would be a guess; refuse. Other duplicate names (A.md and a.md from
     // Linux, Straße.md and Strasse.md) are all returned in archive order: the
     // caller tells notes apart by id and content.
-    const key = nameKey(rec.name);
-    if (key.split('/').pop() === 'scriptura.json') {
-      if (seen.has(key)) throw new ImportError('corrupt', `duplicate: ${shown(rec.name)}`);
-      seen.add(key);
+    if (nameKey(rec.name).split('/').pop() === 'scriptura.json') {
+      if (seen.size > 0) throw new ImportError('corrupt', `a second backup: ${shown(rec.name)}`);
+      seen.add(rec.name);
     }
 
     // The declared size is only a promise, but an honest archive over the limit

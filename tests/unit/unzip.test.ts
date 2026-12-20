@@ -685,6 +685,18 @@ describe('readZip: duplicates and overlap', () => {
     );
   });
 
+  test('two backups in different folders: corrupt, since neither can be picked over the other', async () => {
+    await expectCode(
+      readZip(build([stored('a/scriptura.json', '{}'), stored('b/scriptura.json', '{}')]), all),
+      'corrupt'
+    );
+  });
+
+  test('one backup beside notes of the same name in other folders reads', async () => {
+    const got = await readZip(build([stored('a/scriptura.json', '{}'), stored('b/notes/x.md', 'x')]), all);
+    expect(got.map((e) => e.name)).toEqual(['a/scriptura.json', 'b/notes/x.md']);
+  });
+
   test('other duplicate names are all returned, in archive order', async () => {
     const zip = build([
       stored('notes/A.md', '1'),
