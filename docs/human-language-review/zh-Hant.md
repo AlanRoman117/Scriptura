@@ -879,6 +879,70 @@ When the reader has allowed an assistant to help, what it wants to add is shown 
 | `proposal.save` | Save this note | 儲存這則筆記 |
 | `proposal.mark` | Mark 1 verse<br>Mark 3 verses | 標記1節經文<br>標記3節經文 |
 
+#### Everything else
+
+Texts that belong to no screen above.
+
+- [ ] Every text in the table below is correct and sounds natural.
+
+| Key | English | 中文（繁體） |
+|---|---|---|
+| `importer.button` | Import | 匯入 |
+| `importer.busy` | Reading… | 正在讀取… |
+| `importer.intro` | Import a Scriptura export (a .zip) or Markdown (.md) files. You see what will be added first, and nothing on this device is changed or deleted. | 匯入 Scriptura 的匯出檔（.zip）或 Markdown（.md）檔案。你會先看到將要新增的內容，這台裝置上的內容不會被更改或刪除。 |
+| `importer.needsBible` | Open a Bible first. Import checks each highlight against the books of the Bible you have open. | 請先開啟一個聖經譯本。匯入時會依目前開啟的聖經的書卷檢查每一處標記。 |
+| `importer.reading` | Reading your files… | 正在讀取你的檔案… |
+| `importer.title` | Import preview | 匯入預覽 |
+| `importer.lede` | Nothing on this device will be changed or deleted. Anything that differs from what you already have comes in as a copy. | 這台裝置上的內容不會被更改或刪除。與你現有內容不同的部分，會以副本的方式新增。 |
+| `importer.addHeading` | Will be added | 將新增 |
+| `importer.keptHeading` | Already here, left as it is | 已經有了，維持原樣 |
+| `importer.skippedHeading` | Left out (1)<br>Left out (3) | 已略過（1）<br>已略過（3） |
+| `importer.nothingNew` | Everything in these files is already here, so nothing would be added. | 這些檔案裡的內容都已經有了，不會新增任何內容。 |
+| `importer.notes` | 1 note<br>3 notes | 1 則筆記<br>3 則筆記 |
+| `importer.noteCopies` | 1 note that differs from yours, as a copy<br>3 notes that differ from yours, as copies | 1 則與你的不同的筆記，以副本新增<br>3 則與你的不同的筆記，以副本新增 |
+| `importer.boards` | 1 board<br>3 boards | 1 個看板<br>3 個看板 |
+| `importer.boardCopies` | 1 board that differs from yours, as a copy<br>3 boards that differ from yours, as copies | 1 個與你的不同的看板，以副本新增<br>3 個與你的不同的看板，以副本新增 |
+| `importer.highlights` | 1 highlight<br>3 highlights | 1 處標記<br>3 處標記 |
+| `importer.colourNames` | 1 colour name<br>3 colour names | 1 個顏色名稱<br>3 個顏色名稱 |
+| `importer.sameNotes` | 1 note is already here<br>3 notes are already here | 1 則筆記已經有了<br>3 則筆記已經有了 |
+| `importer.sameBoards` | 1 board is already here<br>3 boards are already here | 1 個看板已經有了<br>3 個看板已經有了 |
+| `importer.keptHighlights` | 1 highlight on a verse you already marked (your colour stays)<br>3 highlights on verses you already marked (your colour stays) | 1 處標記位於你已標記過的經文上（保留你的顏色）<br>3 處標記位於你已標記過的經文上（保留你的顏色） |
+| `importer.keptColourNames` | 1 colour name you already have (yours stays)<br>3 colour names you already have (yours stay) | 1 個你已有的顏色名稱（保留你的名稱）<br>3 個你已有的顏色名稱（保留你的名稱） |
+| `importer.kinds.note` | Note | 筆記 |
+| `importer.kinds.board` | Board | 看板 |
+| `importer.kinds.highlight` | Highlight | 標記 |
+| `importer.kinds.label` | Colour name | 顏色名稱 |
+| `importer.kinds.file` | File | 檔案 |
+| `importer.more` | and 1 more<br>and 3 more | 還有 1 項<br>還有 3 項 |
+| `importer.skipReasons.bad-record` | Not in the shape Scriptura expects | 不是 Scriptura 預期的格式 |
+| `importer.skipReasons.bad-id` | Has no valid id | 沒有有效的編號 |
+| `importer.skipReasons.too-long` | Too long to import | 太長，無法匯入 |
+| `importer.skipReasons.unknown-book` | Names a book this Bible does not have | 指向這個譯本裡沒有的書卷 |
+| `importer.skipReasons.out-of-range` | Points to a chapter or verse that does not exist | 指向不存在的章或節 |
+| `importer.skipReasons.unknown-colour` | Uses a colour Scriptura does not have | 使用了 Scriptura 沒有的顏色 |
+| `importer.skipReasons.over-limit` | Past the limit for one import | 超過了一次匯入的上限 |
+| `importer.skipReasons.board-without-data` | A board from an older export, which has no layout to restore | 來自舊版匯出的看板，沒有可以還原的版面 |
+| `importer.skipReasons.not-markdown` | Not a file that import can read | 匯入無法讀取的檔案 |
+| `importer.skipReasons.not-text` | Not text (it is not UTF-8) | 不是文字（不是 UTF-8 編碼） |
+| `importer.errors.too-large` | These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB. | 這些檔案太大，無法匯入。單一檔案最大 50 MB，全部加起來最大 100 MB。 |
+| `importer.errors.not-zip` | This file is not a zip. | 這個檔案不是 zip。 |
+| `importer.errors.unsupported-zip` | This zip is of a kind Scriptura cannot open (encrypted, split, or compressed another way). Export again from Scriptura, or unzip it and pick the files inside. | 這個 zip 屬於 Scriptura 無法開啟的類型（已加密、已分割，或使用了其他壓縮方式）。請重新從 Scriptura 匯出，或先解壓縮再選擇裡面的檔案。 |
+| `importer.errors.corrupt` | This zip file is damaged and cannot be read. | 這個 zip 檔案已損毀，無法讀取。 |
+| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 at once. | 檔案太多。Scriptura 一次最多讀取 5,100 個。 |
+| `importer.errors.not-text` | A file is not text in UTF-8, so it cannot be read. | 有檔案不是 UTF-8 文字，無法讀取。 |
+| `importer.errors.no-inflate` | This browser cannot open compressed zip files. Unzip the file and pick the files inside, or use a newer browser. | 這個瀏覽器無法開啟壓縮過的 zip。請先解壓縮再選擇裡面的檔案，或改用較新的瀏覽器。 |
+| `importer.errors.bad-json` | The backup (scriptura.json) is damaged and cannot be read. | 備份（scriptura.json）已損毀，無法讀取。 |
+| `importer.errors.not-a-backup` | This file is not a Scriptura backup. | 這個檔案不是 Scriptura 的備份。 |
+| `importer.errors.newer-backup` | This backup was made by a newer version of Scriptura. Update Scriptura and try again. | 這個備份來自較新版本的 Scriptura。請更新 Scriptura 後再試。 |
+| `importer.errors.nothing-to-import` | There is nothing in these files that Scriptura can import. | 這些檔案裡沒有 Scriptura 能匯入的內容。 |
+| `importer.errors.unknown` | This could not be imported. Nothing was changed. | 無法匯入。沒有任何內容被更改。 |
+| `importer.confirm` | Import | 匯入 |
+| `importer.close` | Close | 關閉 |
+| `importer.done` | Imported 12 notes, 2 boards, 40 highlights, and 1 colour name.<br>Imported 1 note. | 已匯入：12 則筆記、2 個看板、40 處標記和1 個顏色名稱。<br>已匯入：1 則筆記。 |
+| `importer.writeFailed` | The import did not finish, and nothing was imported. The device may be out of space. | 匯入沒有完成，也沒有匯入任何內容。裝置可能沒有足夠的空間。 |
+| `importer.changed` | Your notes changed while the preview was open (perhaps in another tab), so nothing was imported. Open Import again to see what is left to add. | 預覽開啟期間你的筆記發生了變化（可能是在另一個分頁中），所以沒有匯入任何內容。請重新開啟「匯入」，查看還有什麼可以新增。 |
+| `importer.unreadable` | Your saved notes could not be read just now, so nothing was imported. | 暫時無法讀取你儲存的筆記，所以沒有匯入任何內容。 |
+
 ---
 
 ## Part 3: Try it yourself

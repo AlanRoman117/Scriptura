@@ -23,6 +23,7 @@ const books = new Map([
   ['genesis', 50],
 ]);
 
+const EARLIEST = Date.UTC(2020, 0, 1);
 const FORMAT = { format: 'scriptura-backup', version: 1 };
 const backupText = (extra: Record<string, unknown>) => JSON.stringify({ ...FORMAT, ...extra });
 const collect = (extra: Record<string, unknown>) =>
@@ -99,10 +100,23 @@ describe('notes', () => {
       ],
     });
     expect(got.skipped).toEqual([]);
-    expect(got.notes[0]).toMatchObject({ created: NOW, updated: NOW });
+    expect(got.notes[0]).toMatchObject({ created: EARLIEST, updated: EARLIEST });
     expect(got.notes[1]).toMatchObject({ created: NOW - 100, updated: NOW - 100 });
     expect(got.notes[2]).toMatchObject({ created: NOW - 50, updated: NOW });
-    expect(got.notes[3]).toMatchObject({ created: NOW, updated: NOW });
+    expect(got.notes[3]).toMatchObject({ created: EARLIEST, updated: EARLIEST });
+  });
+  test('a record with no valid stamp at all gets the same fallback every time, so a re-import adds nothing', () => {
+    const bad = { notes: [note({ created: 'x', updated: null })], boards: [board({ created: -1, updated: 'y' })] };
+    const first = collectImport([{ name: BACKUP_FILE, text: backupText(bad) }], books, { now: NOW });
+    const later = collectImport([{ name: BACKUP_FILE, text: backupText(bad) }], books, { now: NOW + 5 * 60000 });
+    expect(later.notes).toEqual(first.notes);
+    expect(later.boards).toEqual(first.boards);
+    expect(first.boards[0]).toMatchObject({ created: EARLIEST, updated: EARLIEST });
+    // And the device that took the first import sees the second as unchanged.
+    const device = { notes: first.notes, boards: first.boards, highlights: [], colorLabels: {} };
+    const plan = planImport(device, later, books);
+    expect(plan.notes).toMatchObject({ add: [], copies: [], unchanged: 1 });
+    expect(plan.boards).toMatchObject({ add: [], copies: [], unchanged: 1 });
   });
   test('text is sanitised: BOM, line ends, control characters, NFC titles', () => {
     const got = collect({

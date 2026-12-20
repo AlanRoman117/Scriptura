@@ -9,13 +9,14 @@
  * ⚠️ Drafted, not written by a native speaker: a native Brazilian reviewer
  * must check it before release (docs/plans/reader-i18n/README.md).
  */
-import { numberFor, pluralFor } from '../format';
+import { listFor, numberFor, pluralFor } from '../format';
 import type { BookExample, ColourNames, HelpSection, Removed } from '../types';
 import type { Messages } from './en-US';
 
 const plural = pluralFor('pt-BR');
 /** Counts, grouped as the language groups thousands. */
 const num = numberFor('pt-BR');
+const list = listFor('pt-BR');
 
 const colours: ColourNames = { amber: 'Âmbar', rose: 'Rosa', sky: 'Céu', mint: 'Menta', violet: 'Violeta' };
 const colourWords: ColourNames = { amber: 'âmbar', rose: 'rosa', sky: 'céu', mint: 'menta', violet: 'violeta' };
@@ -620,6 +621,76 @@ export const ptBR = {
     languageLabel: 'Idioma da interface',
     languageSystem: 'Seguir este dispositivo',
     languageNote: 'O texto bíblico continua no idioma de cada tradução.',
+  },
+
+  /**
+   * Import (Settings → Import): the preview, what was left out and why, and what
+   * went wrong. English is the source; the others are drafts for native review.
+   */
+  importer: {
+    button: 'Importar',
+    busy: 'Lendo…',
+    intro: 'Importe uma exportação do Scriptura (.zip) ou arquivos Markdown (.md). Você vê primeiro o que será adicionado, e nada neste dispositivo é alterado ou apagado.',
+    needsBible: 'Abra primeiro uma Bíblia. A importação confere cada marca com os livros da Bíblia que está aberta.',
+    reading: 'Lendo seus arquivos…',
+    title: 'Prévia da importação',
+    lede: 'Nada neste dispositivo será alterado ou apagado. O que for diferente do que você já tem entra como uma cópia.',
+    addHeading: 'Será adicionado',
+    keptHeading: 'Já está aqui, fica como está',
+    skippedHeading: (count: number) => `Deixado de fora (${num(count)})`,
+    nothingNew: 'Tudo o que há nestes arquivos já está aqui, então nada seria adicionado.',
+    notes: (count: number) => plural(count, { one: `${num(count)} nota`, other: `${num(count)} notas` }),
+    noteCopies: (count: number) => plural(count, { one: `${num(count)} nota diferente da sua, como cópia`, other: `${num(count)} notas diferentes das suas, como cópias` }),
+    boards: (count: number) => plural(count, { one: `${num(count)} quadro`, other: `${num(count)} quadros` }),
+    boardCopies: (count: number) => plural(count, { one: `${num(count)} quadro diferente do seu, como cópia`, other: `${num(count)} quadros diferentes dos seus, como cópias` }),
+    highlights: (count: number) => plural(count, { one: `${num(count)} marca`, other: `${num(count)} marcas` }),
+    colourNames: (count: number) => plural(count, { one: `${num(count)} nome de cor`, other: `${num(count)} nomes de cores` }),
+    sameNotes: (count: number) => plural(count, { one: `${num(count)} nota já está aqui`, other: `${num(count)} notas já estão aqui` }),
+    sameBoards: (count: number) => plural(count, { one: `${num(count)} quadro já está aqui`, other: `${num(count)} quadros já estão aqui` }),
+    keptHighlights: (count: number) => plural(count, { one: `${num(count)} marca num versículo que você já marcou (sua cor continua)`, other: `${num(count)} marcas em versículos que você já marcou (sua cor continua)` }),
+    keptColourNames: (count: number) => plural(count, { one: `${num(count)} nome de cor que você já tem (o seu continua)`, other: `${num(count)} nomes de cores que você já tem (os seus continuam)` }),
+    kinds: { note: 'Nota', board: 'Quadro', highlight: 'Marca', label: 'Nome de cor', file: 'Arquivo' },
+    more: (count: number) => `e mais ${num(count)}`,
+    skipReasons: {
+      'bad-record': 'Não tem a forma que o Scriptura espera',
+      'bad-id': 'Não tem um identificador válido',
+      'too-long': 'Longo demais para importar',
+      'unknown-book': 'Cita um livro que esta Bíblia não tem',
+      'out-of-range': 'Aponta para um capítulo ou versículo que não existe',
+      'unknown-colour': 'Usa uma cor que o Scriptura não tem',
+      'over-limit': 'Passa do limite de uma importação',
+      'board-without-data': 'É um quadro de uma exportação antiga, sem o layout para restaurar',
+      'not-markdown': 'Não é um arquivo que a importação consiga ler',
+      'not-text': 'Não é texto (não está em UTF-8)',
+    },
+    errors: {
+      'too-large': 'Estes arquivos são grandes demais para importar. Cada arquivo pode ter até 50 MB, e todos juntos até 100 MB.',
+      'not-zip': 'Este arquivo não é um zip.',
+      'unsupported-zip': 'Este zip é de um tipo que o Scriptura não consegue abrir (criptografado, dividido ou compactado de outra forma). Exporte de novo pelo Scriptura, ou descompacte e escolha os arquivos de dentro.',
+      'corrupt': 'Este arquivo zip está danificado e não pode ser lido.',
+      'too-many-files': 'Arquivos demais. O Scriptura lê até 5.100 de uma vez.',
+      'not-text': 'Um arquivo não é texto em UTF-8, então não pode ser lido.',
+      'no-inflate': 'Este navegador não consegue abrir arquivos zip compactados. Descompacte o arquivo e escolha os de dentro, ou use um navegador mais novo.',
+      'bad-json': 'O backup (scriptura.json) está danificado e não pode ser lido.',
+      'not-a-backup': 'Este arquivo não é um backup do Scriptura.',
+      'newer-backup': 'Este backup foi feito por uma versão mais nova do Scriptura. Atualize o Scriptura e tente de novo.',
+      'nothing-to-import': 'Não há nada nestes arquivos que o Scriptura consiga importar.',
+      'unknown': 'Não foi possível importar. Nada foi alterado.',
+    },
+    confirm: 'Importar',
+    close: 'Fechar',
+    done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
+      `Importado: ${list(
+        [
+          c.notes > 0 && plural(c.notes, { one: `${num(c.notes)} nota`, other: `${num(c.notes)} notas` }),
+          c.boards > 0 && plural(c.boards, { one: `${num(c.boards)} quadro`, other: `${num(c.boards)} quadros` }),
+          c.highlights > 0 && plural(c.highlights, { one: `${num(c.highlights)} marca`, other: `${num(c.highlights)} marcas` }),
+          c.colourNames > 0 && plural(c.colourNames, { one: `${num(c.colourNames)} nome de cor`, other: `${num(c.colourNames)} nomes de cores` }),
+        ].filter((part): part is string => part !== false)
+      )}.`,
+    writeFailed: 'A importação não terminou e nada foi importado. Talvez o dispositivo esteja sem espaço.',
+    changed: 'Suas notas mudaram enquanto a prévia estava aberta (talvez em outra aba), então nada foi importado. Abra Importar de novo para ver o que falta adicionar.',
+    unreadable: 'Não foi possível ler suas notas salvas agora, então nada foi importado.',
   },
 
   help: {

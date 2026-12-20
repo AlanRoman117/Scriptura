@@ -9,11 +9,12 @@
  * ⚠️ Drafted, not written by a native speaker: a native Japanese reviewer
  * must check it before release (docs/plans/reader-i18n/README.md).
  */
-import { numberFor } from '../format';
+import { listFor, numberFor } from '../format';
 import type { BookExample, ColourNames, HelpSection, Removed } from '../types';
 import type { Messages } from './en-US';
 
 const num = numberFor('ja-JP');
+const list = listFor('ja-JP');
 
 const colours: ColourNames = { amber: '琥珀色', rose: 'ばら色', sky: '空色', mint: 'ミント', violet: 'すみれ色' };
 const colourWords: ColourNames = colours;
@@ -567,6 +568,76 @@ export const jaJP = {
     languageLabel: '表示言語',
     languageSystem: 'この端末に合わせる',
     languageNote: '聖書本文は、それぞれの訳の言語のまま表示されます。',
+  },
+
+  /**
+   * Import (Settings → Import): the preview, what was left out and why, and what
+   * went wrong. English is the source; the others are drafts for native review.
+   */
+  importer: {
+    button: 'インポート',
+    busy: '読み込み中…',
+    intro: 'Scriptura のエクスポート（.zip）または Markdown（.md）ファイルを読み込みます。追加される内容を先に確認でき、この端末のデータが変更・削除されることはありません。',
+    needsBible: '先に聖書を開いてください。インポートでは、開いている聖書の書に照らして各マークを確認します。',
+    reading: 'ファイルを読み込んでいます…',
+    title: 'インポートのプレビュー',
+    lede: 'この端末のデータは変更も削除もされません。すでにあるものと違う内容は、コピーとして追加されます。',
+    addHeading: '追加されるもの',
+    keptHeading: 'すでにあるため、そのままにするもの',
+    skippedHeading: (count: number) => `除外したもの（${num(count)}）`,
+    nothingNew: 'これらのファイルの内容はすべてすでにあるため、追加されるものはありません。',
+    notes: (count: number) => `ノート ${num(count)}件`,
+    noteCopies: (count: number) => `手元のものと異なるノート ${num(count)}件（コピーとして）`,
+    boards: (count: number) => `ボード ${num(count)}件`,
+    boardCopies: (count: number) => `手元のものと異なるボード ${num(count)}件（コピーとして）`,
+    highlights: (count: number) => `マーク ${num(count)}件`,
+    colourNames: (count: number) => `色の名前 ${num(count)}件`,
+    sameNotes: (count: number) => `ノート ${num(count)}件はすでにあります`,
+    sameBoards: (count: number) => `ボード ${num(count)}件はすでにあります`,
+    keptHighlights: (count: number) => `すでにマークした節のマーク ${num(count)}件（今の色のまま）`,
+    keptColourNames: (count: number) => `すでにある色の名前 ${num(count)}件（今の名前のまま）`,
+    kinds: { note: 'ノート', board: 'ボード', highlight: 'マーク', label: '色の名前', file: 'ファイル' },
+    more: (count: number) => `ほか${num(count)}件`,
+    skipReasons: {
+      'bad-record': 'Scriptura が想定する形式ではありません',
+      'bad-id': '有効な ID がありません',
+      'too-long': '長すぎてインポートできません',
+      'unknown-book': 'この聖書にない書を指しています',
+      'out-of-range': '存在しない章または節を指しています',
+      'unknown-colour': 'Scriptura にない色を使っています',
+      'over-limit': '1回のインポートの上限を超えています',
+      'board-without-data': '古いエクスポートのボードで、復元できるレイアウトがありません',
+      'not-markdown': 'インポートで読めないファイルです',
+      'not-text': 'テキストではありません（UTF-8 ではありません）',
+    },
+    errors: {
+      'too-large': 'ファイルが大きすぎてインポートできません。1ファイルは50 MBまで、合計では100 MBまでです。',
+      'not-zip': 'このファイルは zip ではありません。',
+      'unsupported-zip': 'この zip は Scriptura では開けない形式です（暗号化、分割、または別の方法で圧縮）。Scriptura からもう一度エクスポートするか、展開して中のファイルを選んでください。',
+      'corrupt': 'この zip ファイルは壊れていて読めません。',
+      'too-many-files': 'ファイルが多すぎます。Scriptura が一度に読めるのは5,100個までです。',
+      'not-text': 'UTF-8 のテキストではないファイルがあり、読めません。',
+      'no-inflate': 'このブラウザーでは圧縮された zip を開けません。ファイルを展開して中のファイルを選ぶか、新しいブラウザーをお使いください。',
+      'bad-json': 'バックアップ（scriptura.json）が壊れていて読めません。',
+      'not-a-backup': 'このファイルは Scriptura のバックアップではありません。',
+      'newer-backup': 'このバックアップは、より新しいバージョンの Scriptura で作られました。Scriptura を更新してからもう一度お試しください。',
+      'nothing-to-import': 'Scriptura がインポートできるものは、これらのファイルにありません。',
+      'unknown': 'インポートできませんでした。何も変更されていません。',
+    },
+    confirm: 'インポート',
+    close: '閉じる',
+    done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
+      `インポートしました：${list(
+        [
+          c.notes > 0 && `ノート${num(c.notes)}件`,
+          c.boards > 0 && `ボード${num(c.boards)}件`,
+          c.highlights > 0 && `マーク${num(c.highlights)}件`,
+          c.colourNames > 0 && `色の名前${num(c.colourNames)}件`,
+        ].filter((part): part is string => part !== false)
+      )}。`,
+    writeFailed: 'インポートが完了せず、何も取り込まれていません。端末の空き容量が足りない可能性があります。',
+    changed: 'プレビューを開いている間にノートが変わったため（別のタブなど）、何も取り込まれていません。もう一度インポートを開いて、残りを確認してください。',
+    unreadable: '保存されているノートをいま読み込めなかったため、何も取り込まれていません。',
   },
 
   help: {

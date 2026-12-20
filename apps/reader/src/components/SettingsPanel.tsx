@@ -25,7 +25,9 @@ import {
   type Style,
   type TextSize,
 } from '../lib/prefs';
+import type { Bible } from '@scriptura/core/types';
 import { Icon } from './Icon';
+import { ImportButton, ImportNotes, useImportFlow } from './ImportControl';
 
 interface SettingsPanelProps {
   persistence: Persistence;
@@ -36,6 +38,10 @@ interface SettingsPanelProps {
   onAgentToggle: (enabled: boolean) => void;
   onChooseFolder: () => void;
   onExport: () => void;
+  /** The open Bible, which import checks highlights against; null until one has loaded. */
+  bible: Bible | null;
+  /** Import has been stored: the app reads its notes, boards, highlights and colour names again. */
+  onImported: () => Promise<void> | void;
   onClose: () => void;
   onHelp?: () => void;
   prefs: DisplayPrefs;
@@ -58,6 +64,8 @@ export function SettingsPanel({
   onAgentToggle,
   onChooseFolder,
   onExport,
+  bible,
+  onImported,
   onClose,
   onHelp,
   prefs,
@@ -67,6 +75,7 @@ export function SettingsPanel({
   const words = t.settings;
   const narrow = useIsNarrow();
   const root = useRef<HTMLElement>(null);
+  const importFlow = useImportFlow(bible, onImported);
   // Only mounted while open: Escape closes it, and focus returns to the chip
   // that opened it when it unmounts (2.4.3).
   useDismissable(true, onClose, root, { outside: false });
@@ -315,10 +324,12 @@ export function SettingsPanel({
           <button type="button" className="settings__action" data-testid="settings-export" onClick={onExport}>
             {words.exportAll}
           </button>
+          <ImportButton flow={importFlow} />
           <button type="button" className="settings__action" onClick={onChooseFolder}>
             {mirroring ? words.anotherFolder : words.mirror}
           </button>
         </div>
+        <ImportNotes flow={importFlow} />
       </section>
 
       <section className="settings__group">

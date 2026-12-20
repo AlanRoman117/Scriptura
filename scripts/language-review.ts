@@ -536,6 +536,7 @@ const SPECIAL: Record<string, (w: World) => unknown[][]> = {
   'canvas.cardName': (w) => [[w.t.canvas.verseCard, w.first, w.colourName], [w.t.canvas.verseCard, w.first, null]],
   'canvas.colour': (w) => [[w.colourName, w.first], [null, w.first]],
   'canvas.coloured': (w) => [[w.first, w.colourName]],
+  'importer.done': () => [[{ notes: 12, boards: 2, highlights: 40, colourNames: 1 }], [{ notes: 1, boards: 0, highlights: 0, colourNames: 0 }]],
 };
 
 /** The names of a function's parameters, read from the function itself. */

@@ -40,7 +40,7 @@ The text is meant to be written in this register: **plain, second person**, with
 - [ ] One word for one thing, everywhere: a note is always a note, a board always a board.
 - [ ] American spelling and punctuation.
 
-- [ ] **A decision for you:** 19 texts use British spelling (licence, colour, colours, behaviour) in an interface labelled English (United States). Either they change, or the label does. They are: `common.licence`, `reader.marksChip`, `marks.hint`, `marks.empty`, `library.licences.custom-free`, `settings.markers`, `help.sections.marks.blocks.1.p`, `help.sections.marks.blocks.3.p`, `help.sections.boards.blocks.2.p`, `help.terms.1.2`, `help.terms.2.2`, `help.glossary.1.2`, `help.accessibility.1`, `canvas.colour`, `canvas.colourPanel`, `canvas.colourTitle`, `canvas.colours`, `canvas.noColour`, `canvas.uncoloured`.
+- [ ] **A decision for you:** 25 texts use British spelling (licence, colour, colours, behaviour) in an interface labelled English (United States). Either they change, or the label does. They are: `common.licence`, `reader.marksChip`, `marks.hint`, `marks.empty`, `library.licences.custom-free`, `settings.markers`, `importer.colourNames`, `importer.keptHighlights`, `importer.keptColourNames`, `importer.kinds.label`, `importer.skipReasons.unknown-colour`, `importer.done`, `help.sections.marks.blocks.1.p`, `help.sections.marks.blocks.3.p`, `help.sections.boards.blocks.2.p`, `help.terms.1.2`, `help.terms.2.2`, `help.glossary.1.2`, `help.accessibility.1`, `canvas.colour`, `canvas.colourPanel`, `canvas.colourTitle`, `canvas.colours`, `canvas.noColour`, `canvas.uncoloured`.
 
 ### 1.2 The words used everywhere
 
@@ -857,6 +857,70 @@ When the reader has allowed an assistant to help, what it wants to add is shown 
 | `proposal.discard` | Discard |
 | `proposal.save` | Save this note |
 | `proposal.mark` | Mark 1 verse<br>Mark 3 verses |
+
+#### Everything else
+
+Texts that belong to no screen above.
+
+- [ ] Every text in the table below is correct and sounds natural.
+
+| Key | Text |
+|---|---|
+| `importer.button` | Import |
+| `importer.busy` | Reading… |
+| `importer.intro` | Import a Scriptura export (a .zip) or Markdown (.md) files. You see what will be added first, and nothing on this device is changed or deleted. |
+| `importer.needsBible` | Open a Bible first. Import checks each highlight against the books of the Bible you have open. |
+| `importer.reading` | Reading your files… |
+| `importer.title` | Import preview |
+| `importer.lede` | Nothing on this device will be changed or deleted. Anything that differs from what you already have comes in as a copy. |
+| `importer.addHeading` | Will be added |
+| `importer.keptHeading` | Already here, left as it is |
+| `importer.skippedHeading` | Left out (1)<br>Left out (3) |
+| `importer.nothingNew` | Everything in these files is already here, so nothing would be added. |
+| `importer.notes` | 1 note<br>3 notes |
+| `importer.noteCopies` | 1 note that differs from yours, as a copy<br>3 notes that differ from yours, as copies |
+| `importer.boards` | 1 board<br>3 boards |
+| `importer.boardCopies` | 1 board that differs from yours, as a copy<br>3 boards that differ from yours, as copies |
+| `importer.highlights` | 1 highlight<br>3 highlights |
+| `importer.colourNames` | 1 colour name<br>3 colour names |
+| `importer.sameNotes` | 1 note is already here<br>3 notes are already here |
+| `importer.sameBoards` | 1 board is already here<br>3 boards are already here |
+| `importer.keptHighlights` | 1 highlight on a verse you already marked (your colour stays)<br>3 highlights on verses you already marked (your colour stays) |
+| `importer.keptColourNames` | 1 colour name you already have (yours stays)<br>3 colour names you already have (yours stay) |
+| `importer.kinds.note` | Note |
+| `importer.kinds.board` | Board |
+| `importer.kinds.highlight` | Highlight |
+| `importer.kinds.label` | Colour name |
+| `importer.kinds.file` | File |
+| `importer.more` | and 1 more<br>and 3 more |
+| `importer.skipReasons.bad-record` | Not in the shape Scriptura expects |
+| `importer.skipReasons.bad-id` | Has no valid id |
+| `importer.skipReasons.too-long` | Too long to import |
+| `importer.skipReasons.unknown-book` | Names a book this Bible does not have |
+| `importer.skipReasons.out-of-range` | Points to a chapter or verse that does not exist |
+| `importer.skipReasons.unknown-colour` | Uses a colour Scriptura does not have |
+| `importer.skipReasons.over-limit` | Past the limit for one import |
+| `importer.skipReasons.board-without-data` | A board from an older export, which has no layout to restore |
+| `importer.skipReasons.not-markdown` | Not a file that import can read |
+| `importer.skipReasons.not-text` | Not text (it is not UTF-8) |
+| `importer.errors.too-large` | These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB. |
+| `importer.errors.not-zip` | This file is not a zip. |
+| `importer.errors.unsupported-zip` | This zip is of a kind Scriptura cannot open (encrypted, split, or compressed another way). Export again from Scriptura, or unzip it and pick the files inside. |
+| `importer.errors.corrupt` | This zip file is damaged and cannot be read. |
+| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 at once. |
+| `importer.errors.not-text` | A file is not text in UTF-8, so it cannot be read. |
+| `importer.errors.no-inflate` | This browser cannot open compressed zip files. Unzip the file and pick the files inside, or use a newer browser. |
+| `importer.errors.bad-json` | The backup (scriptura.json) is damaged and cannot be read. |
+| `importer.errors.not-a-backup` | This file is not a Scriptura backup. |
+| `importer.errors.newer-backup` | This backup was made by a newer version of Scriptura. Update Scriptura and try again. |
+| `importer.errors.nothing-to-import` | There is nothing in these files that Scriptura can import. |
+| `importer.errors.unknown` | This could not be imported. Nothing was changed. |
+| `importer.confirm` | Import |
+| `importer.close` | Close |
+| `importer.done` | Imported 12 notes, 2 boards, 40 highlights, and 1 colour name.<br>Imported 1 note. |
+| `importer.writeFailed` | The import did not finish, and nothing was imported. The device may be out of space. |
+| `importer.changed` | Your notes changed while the preview was open (perhaps in another tab), so nothing was imported. Open Import again to see what is left to add. |
+| `importer.unreadable` | Your saved notes could not be read just now, so nothing was imported. |
 
 ---
 

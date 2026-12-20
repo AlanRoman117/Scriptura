@@ -950,6 +950,25 @@ export function App() {
     ).then(() => setStaleExport(false));
   }, [notes, boards, highlights, colorLabels, describeCard, renderEmbeddedBoard, words]);
 
+  /**
+   * An import has been stored: read everything back from the stores (not
+   * merged into state, so what is on screen is what is saved), then let the
+   * folder mirror write the new notes. Selection and the open board stay.
+   */
+  const reloadAfterImport = useCallback(async () => {
+    const [n, h, l, b] = await Promise.all([
+      listNotes(reportStoreFailure),
+      listHighlights(reportStoreFailure),
+      loadColorLabels(),
+      listBoards(reportStoreFailure),
+    ]);
+    setNotes(n);
+    setHighlights(h);
+    setColorLabels(l);
+    setBoards(b);
+    if (mirroringNow.current) void mirrorNotes(n, wordsNow.current.cards);
+  }, [reportStoreFailure]);
+
   const doChooseFolder = useCallback(() => {
     void chooseNotesFolder().then((ok) => {
       if (!ok) return;
@@ -1444,6 +1463,8 @@ export function App() {
                   }}
                   onChooseFolder={doChooseFolder}
                   onExport={doExport}
+                  bible={bible}
+                  onImported={reloadAfterImport}
                   onClose={() => setSettingsOpen(false)}
                   onHelp={() => {
                     setSettingsOpen(false);

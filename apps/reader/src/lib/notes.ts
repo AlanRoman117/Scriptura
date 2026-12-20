@@ -89,7 +89,8 @@ export const highlightId = (h: Pick<Highlight, 'book_slug' | 'chapter' | 'verse'
  */
 export type ColorLabels = Partial<Record<HighlightColor, string>>;
 
-const COLOR_LABELS = 'colorLabels';
+/** The SETTINGS key the colour names are stored under. */
+export const COLOR_LABELS = 'colorLabels';
 
 export const loadColorLabels = (): Promise<ColorLabels> =>
   get<ColorLabels>(SETTINGS, COLOR_LABELS)

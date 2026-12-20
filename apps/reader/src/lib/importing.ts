@@ -64,7 +64,8 @@ export type SkipReason =
   | 'unknown-colour'
   | 'over-limit'
   | 'board-without-data'
-  | 'not-markdown';
+  | 'not-markdown'
+  | 'not-text';
 
 /**
  * A record that was left out. `ref` is only for showing: a short, sanitised
@@ -195,6 +196,20 @@ const makeCtx = (books: BookChapters | null, now: number, newId: () => string): 
 const stampOf = (v: unknown, now: number): number | null =>
   isNum(v) && v >= EARLIEST && v <= now + DAY ? v : null;
 
+/**
+ * A record's two stamps, repaired. `created` falls back to `updated`, and
+ * `updated` to now, but a record with neither valid gets the earliest allowed
+ * date for both: a corrupt file read twice must give the same record twice,
+ * or each re-import would add another copy of it.
+ */
+function stampsOf(raw: Rec, now: number): { created: number; updated: number } {
+  const u = stampOf(own(raw, 'updated'), now);
+  const c = stampOf(own(raw, 'created'), now);
+  if (u === null && c === null) return { created: EARLIEST, updated: EARLIEST };
+  const updated = u ?? now;
+  return { created: c ?? updated, updated };
+}
+
 /* ── The backup ─────────────────────────────────────────────────────────── */
 
 function listOf(root: Rec, key: string, ctx: Ctx): unknown[] {
@@ -266,8 +281,7 @@ function checkNote(raw: unknown, ctx: Ctx, seen: Set<string>): Note | SkipReason
   const lower = id.toLowerCase();
   if (seen.has(lower)) return 'bad-record';
   seen.add(lower);
-  const updated = stampOf(own(raw, 'updated'), ctx.now) ?? ctx.now;
-  const created = stampOf(own(raw, 'created'), ctx.now) ?? updated;
+  const { created, updated } = stampsOf(raw, ctx.now);
   return { id: lower, title: cleanTitle, body: cleanBody, created, updated };
 }
 
@@ -404,8 +418,7 @@ function checkBoard(raw: unknown, ctx: Ctx, seen: Set<string>): Board | SkipReas
   }
   if (lost) skip(ctx, 'board', lower, 'bad-record');
 
-  const updated = stampOf(own(raw, 'updated'), ctx.now) ?? ctx.now;
-  const created = stampOf(own(raw, 'created'), ctx.now) ?? updated;
+  const { created, updated } = stampsOf(raw, ctx.now);
   return { id: lower, name: cleanName, nodes, edges, created, updated };
 }
 
