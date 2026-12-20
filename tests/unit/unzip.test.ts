@@ -487,7 +487,7 @@ describe('readZip: hostile input', () => {
     expect(ZIP_LIMITS).toEqual({
       maxArchiveBytes: 50 * 1024 * 1024,
       maxEntries: 10_000,
-      maxEntryBytes: 8 * 1024 * 1024,
+      maxEntryBytes: 50 * 1024 * 1024,
       maxTotalBytes: 100 * 1024 * 1024,
     });
   });
@@ -760,5 +760,16 @@ describe('readZip: feeding the inflater', () => {
     const spec = deflated('bomb.md', new Uint8Array(20 * 1024 * 1024), { over: { size: 100 } });
     await expectCode(readZip(build([spec]), all, SMALL), 'too-large');
     expect(cancelled).toBe(true);
+  });
+
+  test('inflation stops at the cap: only the first slices of a huge bomb are ever written', async () => {
+    // 256 MB of zeros is ~250 KB deflated (about 60 slices); the cap is 64 KB, which
+    // the first slice already passes, so most of the input must stay unread.
+    const spec = deflated('bomb.md', new Uint8Array(256 * 1024 * 1024), { over: { size: 60 * 1024 } });
+    expect(spec.data.length).toBeGreaterThan(40 * 4096);
+    await expectCode(readZip(build([spec]), all, SMALL), 'too-large');
+    expect(cancelled).toBe(true);
+    // Node buffers a little ahead of the reader; what matters is that most of the input is never fed.
+    expect(writes.length).toBeLessThan(spec.data.length / 4096 / 2);
   });
 });

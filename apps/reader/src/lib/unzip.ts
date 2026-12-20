@@ -39,7 +39,9 @@ export interface ZipLimits {
 export const ZIP_LIMITS: ZipLimits = {
   maxArchiveBytes: 50 * 1024 * 1024,
   maxEntries: 10_000,
-  maxEntryBytes: 8 * 1024 * 1024,
+  // As large as the archive: the app's own scriptura.json can pass 8 MiB (40,000
+  // highlights pretty-printed), and the same file picked alone is allowed that much.
+  maxEntryBytes: 50 * 1024 * 1024,
   maxTotalBytes: 100 * 1024 * 1024,
 };
 
