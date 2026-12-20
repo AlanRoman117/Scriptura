@@ -342,6 +342,18 @@ describe('readZip: hostile input', () => {
     await expectCode(readZip(build([stored('1.md', text), stored('2.md', text)]), all, SMALL), 'too-large');
   });
 
+  test('a bomb is refused by the total limit when the entry limit is larger than it', async () => {
+    const limits = { ...SMALL, maxEntryBytes: 1 << 30, maxTotalBytes: 50 * 1024 };
+    // Honest header: refused before inflating, on the total.
+    await expectCode(readZip(build([deflated('a.md', new Uint8Array(10 * 1024 * 1024))]), all, limits), 'too-large');
+    // Lying header (declares 40 KB, within the total): stopped at what it declared.
+    const lie = deflated('b.md', new Uint8Array(10 * 1024 * 1024), { over: { size: 40 * 1024 } });
+    await expectCode(readZip(build([lie]), all, limits), 'too-large');
+    // Second entry: the total left, not the total, is what counts.
+    const one = (n: string) => deflated(n, new Uint8Array(30 * 1024).fill(97));
+    await expectCode(readZip(build([one('1.md'), one('2.md')]), all, limits), 'too-large');
+  });
+
   test('an entry over maxEntryBytes (stored, honest header): too-large', async () => {
     await expectCode(readZip(build([stored('a.md', 'a'.repeat(70 * 1024))]), all, SMALL), 'too-large');
   });
@@ -666,9 +678,22 @@ describe('readZip: duplicates and overlap', () => {
     await expectCode(readZip(fixture('duplicate.zip'), (n) => n === 'scriptura.json'), 'corrupt');
   });
 
-  test('names equal only after NFC or case folding count as duplicates', async () => {
-    const zip = build([stored('notes/\u00e9.md', 'a'), stored(`notes/e\u0301.md`.toUpperCase(), 'b')]);
-    await expectCode(readZip(zip, all), 'corrupt');
+  test('duplicate scriptura.json, equal after NFC or case folding: corrupt', async () => {
+    await expectCode(
+      readZip(build([stored('export/scriptura.json', '{}'), stored('Export/Scriptura.JSON', '{}')]), all),
+      'corrupt'
+    );
+  });
+
+  test('other duplicate names are all returned, in archive order', async () => {
+    const zip = build([
+      stored('notes/A.md', '1'),
+      stored('notes/a.md', '2'),
+      stored('notes/Stra\u00dfe.md', '3'),
+      stored('notes/A.md', '4'),
+    ]);
+    const got = await readZip(zip, all);
+    expect(got.map((e) => e.text)).toEqual(['1', '2', '3', '4']);
   });
 
   test('duplicates of an entry that is not wanted are harmless', async () => {
@@ -677,8 +702,10 @@ describe('readZip: duplicates and overlap', () => {
   });
 
   test('data reaching into the central directory: corrupt', async () => {
-    // One byte more than the entry holds still fits in the file, but crosses into the directory.
-    const zip = build([stored('a.md', 'xyz', { over: { compressedSize: 4, size: 4 } })]);
+    // One byte more than the entry holds still fits in the file, but crosses into the
+    // directory. The CRC is that of the 4 bytes it would read (the entry plus the first
+    // byte of the directory, its 'P'), so only the directory bound can refuse it.
+    const zip = build([stored('a.md', 'xyz', { over: { compressedSize: 4, size: 4, crc: crc32(enc.encode('xyzP')) } })]);
     await expectCode(readZip(zip, all), 'corrupt');
   });
 });

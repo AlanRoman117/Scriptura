@@ -141,15 +141,20 @@ export async function readZip(
     if (rec.method !== 0 && rec.method !== 8) {
       throw new ImportError('unsupported-zip', `method ${rec.method}: ${shown(rec.name)}`);
     }
-    // Two wanted entries that a filesystem would call one name would let the
-    // second silently replace the first, whichever the caller meant.
+    // Two backups in one archive cannot both be the real one, and picking by
+    // order would be a guess; refuse. Other duplicate names (A.md and a.md from
+    // Linux, Straße.md and Strasse.md) are all returned in archive order: the
+    // caller tells notes apart by id and content.
     const key = nameKey(rec.name);
-    if (seen.has(key)) throw new ImportError('corrupt', `duplicate: ${shown(rec.name)}`);
-    seen.add(key);
+    if (key.split('/').pop() === 'scriptura.json') {
+      if (seen.has(key)) throw new ImportError('corrupt', `duplicate: ${shown(rec.name)}`);
+      seen.add(key);
+    }
 
     // The declared size is only a promise, but an honest archive over the limit
     // can be refused without inflating anything.
     if (rec.size > limits.maxEntryBytes) throw new ImportError('too-large', shown(rec.name));
+    if (rec.size > limits.maxTotalBytes - total) throw new ImportError('too-large', 'total');
 
     const raw = locateData(bytes, view, rec);
     const data =
@@ -286,7 +291,11 @@ function decodeName(nameBytes: Uint8Array, flags: number): string | null {
     }
   };
   if (flags & FLAG_UTF8) return utf8();
-  if (nameBytes.every((b) => b < 0x80)) return String.fromCharCode(...nameBytes);
+  if (nameBytes.every((b) => b < 0x80)) {
+    let ascii = '';
+    for (const b of nameBytes) ascii += String.fromCharCode(b);
+    return ascii;
+  }
   return utf8() ?? Array.from(nameBytes, (b) => (b < 0x80 ? String.fromCharCode(b) : CP437_HIGH[b - 0x80])).join('');
 }
 
@@ -345,7 +354,7 @@ async function inflate(
 
   // Never past the declared size, never past the limits: the tightest wins. The
   // output buffer is sized from it, so a lie in the header cannot buy memory.
-  const cap = Math.min(rec.size, maxEntryBytes);
+  const cap = Math.min(rec.size, maxEntryBytes, totalLeft);
   const out = new Uint8Array(cap);
   let count = 0;
 
