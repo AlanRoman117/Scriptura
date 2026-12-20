@@ -7,6 +7,24 @@ suffix and is published as a GitHub pre-release.
 
 ## [Unreleased]
 
+## [0.1.0-preview.22] - 2026-12-19
+
+The twenty-second preview changes nothing you can see. It brings the tools the
+reader is built and tested with up to date and clears one security advisory in
+them. There are no new texts for reviewers.
+
+### Changed
+
+- The tools the reader is built and tested with are updated: Playwright to 1.66.0
+  (Chromium 160), Vite to 8.4.4 and its React plugin to 6.3.1, and the Node type
+  definitions. Nothing in how the reader behaves changes.
+
+### Security
+
+- `semver` 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6, moderate), in the test and
+  build tooling (jest, ts-jest and Babel). It is not part of the reader as it is
+  served.
+
 ## [0.1.0-preview.21] - 2026-12-01
 
 The twenty-first preview changes nothing you can see. It brings the tools the
@@ -609,6 +627,7 @@ interface in Spanish, French and Japanese.
 - **Checks by hand** on real phones, with screen readers, and in Windows high-contrast mode.
 - **Planned, not built:** GraphQL, the hosted JSON API and the AWS deployment.
 
+[0.1.0-preview.22]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.22
 [0.1.0-preview.21]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.21
 [0.1.0-preview.20]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.20
 [0.1.0-preview.19]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.19
