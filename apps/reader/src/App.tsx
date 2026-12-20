@@ -252,6 +252,8 @@ export function App() {
    */
   const hitsQuery = searching ? query : '';
   const [focusVerse, setFocusVerse] = useState<number | null>(null);
+  /** Counts jumps to a verse, so the same verse jumped to twice is brought into view twice. */
+  const [jumps, setJumps] = useState(0);
   /** The last verse of a range that was jumped to, so the whole of it is pointed out. */
   const [focusThrough, setFocusThrough] = useState<number | null>(null);
 
@@ -563,6 +565,7 @@ export function App() {
     setPosition({ bookSlug, chapter });
     setFocusVerse(verse ?? null);
     setFocusThrough(endVerse ?? null);
+    setJumps((n) => n + 1);
   }, []);
 
   const reportStoreFailure = (store: string, err: unknown) => {
@@ -1329,6 +1332,7 @@ export function App() {
             highlights={highlights}
             focusVerse={focusVerse}
             focusThrough={focusThrough}
+            jump={jumps}
             onNavigate={(bookSlug, chapter) => {
               setPosition({ bookSlug, chapter });
               setFocusVerse(null);
@@ -1371,6 +1375,20 @@ export function App() {
               setSettingsOpen(false);
               setHelpOpen((o) => !o);
             }}
+            // The same order as `overlay`: which view covers the chapter.
+            view={
+              helpOpen
+                ? 'help'
+                : marksOpen
+                  ? 'marks'
+                  : resultsOpen
+                    ? 'results'
+                    : settingsOpen
+                      ? 'settings'
+                      : libraryOpen
+                        ? 'library'
+                        : null
+            }
             overlay={
               helpOpen ? (
                 <HelpPanel
