@@ -265,6 +265,11 @@ export function ImportNotes({ flow }: { flow: ImportFlow }) {
           if (writing.current) e.preventDefault();
         }}
         onClose={() => {
+          // ⚠️ `close` is fired at the next animation frame, not when close() is called.
+          // The first preview's could arrive after the next preview had opened, and
+          // closed that one, read and all (a macOS runner, preview.24's release PR).
+          // Only a dialog that is closed now is closing.
+          if (dialog.current?.open) return;
           // Chrome lets the page cancel only the first Escape; a second closes the dialog
           // whatever `onCancel` says. A write cannot be taken back half way, so keep it modal.
           if (writing.current) {

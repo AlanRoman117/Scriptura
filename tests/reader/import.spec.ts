@@ -96,6 +96,28 @@ test.describe('import', () => {
     await page.context().close();
   });
 
+  test('a late close from the last preview does not close the next one', async ({ browser, baseURL }) => {
+    // Chrome fires a dialog's `close` at the next animation frame, not when close()
+    // is called. On a macOS runner that made frames rarely, the first preview's
+    // `close` arrived after the second preview had opened and closed it mid-click
+    // (preview.24's release PR). Dispatched by hand here, so no runner's frame
+    // timing decides whether the test sees it.
+    const zip = await sampleExport(browser, baseURL);
+    const page = await freshPage(browser, baseURL);
+    await pickFiles(page, [zipFile(zip)]);
+    await page.getByTestId('import-confirm').click();
+    await expect(page.getByTestId('import-result')).toBeVisible();
+
+    await pickFiles(page, [zipFile(zip)]);
+    await expect(page.getByTestId('import-nothing-new')).toBeVisible();
+    await page.getByTestId('import-preview').evaluate((dialog) => dialog.dispatchEvent(new Event('close')));
+    await expect(page.getByTestId('import-preview')).toHaveJSProperty('open', true);
+    await expect(page.getByTestId('import-cancel')).toBeVisible();
+    await page.getByTestId('import-cancel').click();
+    await expect(page.getByTestId('import-preview')).toBeHidden();
+    await page.context().close();
+  });
+
   test('a note that differs comes in as a copy, and the original is untouched', async ({ browser, baseURL }) => {
     const zip = await sampleExport(browser, baseURL);
     const page = await freshPage(browser, baseURL);
