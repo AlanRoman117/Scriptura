@@ -65,10 +65,18 @@ export function useImportFlow(
   // True from Confirm until the transaction has ended. Read by the dialog's close handlers,
   // which run in the browser's own time and would see a stale `busy`.
   const writing = useRef(false);
+  // Closes this code asked for whose `close` event has not arrived yet. The event comes at
+  // the next animation frame, which a busy page can put off for seconds: long enough for
+  // the next preview to have been rendered, and even (before its effect runs) to look shut.
+  // An event that answers one of these is ours, whenever it lands, and closes nothing.
+  const closing = useRef(0);
 
   const finish = (focusButton = true) => {
     setPlan(null);
-    if (dialog.current?.open) dialog.current.close();
+    if (dialog.current?.open) {
+      closing.current += 1;
+      dialog.current.close();
+    }
     if (focusButton) {
       // The browser gives focus back on close too, but not every engine does.
       requestAnimationFrame(() => {
@@ -197,6 +205,7 @@ export function useImportFlow(
     confirm,
     cancel,
     writing,
+    closing,
   };
 }
 
@@ -236,7 +245,7 @@ export function ImportButton({ flow }: { flow: ImportFlow }) {
 /** What import says under the buttons, and the preview it opens. */
 export function ImportNotes({ flow }: { flow: ImportFlow }) {
   const { t } = useI18n();
-  const { words, bible, busy, plan, problem, result, dialog, ids, confirm, cancel, writing } = flow;
+  const { words, bible, busy, plan, problem, result, dialog, ids, confirm, cancel, writing, closing } = flow;
   return (
     <>
       <p className="settings__note import__intro" id={ids.note} data-testid="import-intro">
@@ -266,9 +275,15 @@ export function ImportNotes({ flow }: { flow: ImportFlow }) {
         }}
         onClose={() => {
           // ⚠️ `close` is fired at the next animation frame, not when close() is called.
-          // The first preview's could arrive after the next preview had opened, and
-          // closed that one, read and all (a macOS runner, preview.24's release PR).
-          // Only a dialog that is closed now is closing.
+          // The first preview's could arrive once the next preview was rendered: open, it
+          // was cancelled mid-read; not yet opened by its effect, it was cancelled and then
+          // opened empty, a dialog with nothing in it (a macOS runner, preview.24's release
+          // PR, 4 runs in 40 and then 1). An event answering a close of ours closes nothing,
+          // and a dialog that is open now is not closing.
+          if (closing.current > 0) {
+            closing.current -= 1;
+            return;
+          }
           if (dialog.current?.open) return;
           // Chrome lets the page cancel only the first Escape; a second closes the dialog
           // whatever `onCancel` says. A write cannot be taken back half way, so keep it modal.

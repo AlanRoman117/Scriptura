@@ -118,6 +118,46 @@ test.describe('import', () => {
     await page.context().close();
   });
 
+  test('a late close landing before the next preview opens leaves it whole, not empty', async ({ browser, baseURL }) => {
+    // The same late `close`, arriving in the gap after the next preview is rendered and
+    // before its effect opens the dialog. Checking `open` alone let it through: the new
+    // preview was cancelled, then opened empty (1 run in 40 on macOS). Here the first
+    // preview's real `close` is held back, and a late one is delivered at that very
+    // moment, just before showModal() runs.
+    const zip = await sampleExport(browser, baseURL);
+    const page = await freshPage(browser, baseURL);
+    await pickFiles(page, [zipFile(zip)]);
+    await page.evaluate(() => {
+      const w = window as unknown as { __held: number };
+      w.__held = 0;
+      const hold = (e: Event) => {
+        if ((e.target as Element | null)?.getAttribute?.('data-testid') !== 'import-preview' || w.__held > 0) return;
+        w.__held += 1;
+        e.stopImmediatePropagation();
+        window.removeEventListener('close', hold, true);
+      };
+      window.addEventListener('close', hold, true);
+    });
+    await page.getByTestId('import-confirm').click();
+    await expect(page.getByTestId('import-result')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __held: number }).__held)).toBe(1);
+
+    await page.evaluate(() => {
+      const open = HTMLDialogElement.prototype.showModal;
+      HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+        HTMLDialogElement.prototype.showModal = open;
+        this.dispatchEvent(new Event('close'));
+        return open.call(this);
+      };
+    });
+    await pickFiles(page, [zipFile(zip)]);
+    await expect(page.getByTestId('import-nothing-new')).toBeVisible();
+    await expect(page.getByTestId('import-cancel')).toBeVisible();
+    await page.getByTestId('import-cancel').click();
+    await expect(page.getByTestId('import-preview')).toBeHidden();
+    await page.context().close();
+  });
+
   test('a note that differs comes in as a copy, and the original is untouched', async ({ browser, baseURL }) => {
     const zip = await sampleExport(browser, baseURL);
     const page = await freshPage(browser, baseURL);
