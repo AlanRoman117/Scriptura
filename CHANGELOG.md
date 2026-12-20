@@ -7,6 +7,22 @@ suffix and is published as a GitHub pre-release.
 
 ## [Unreleased]
 
+### Added
+
+- Import. Settings has an **Import** button beside Export. Pick a Scriptura
+  export (a `.zip`), a `scriptura.json`, or Markdown files, and you see what
+  would be added before anything is. Nothing on your device is changed or
+  deleted: a note or board that differs from yours comes in as a copy, a verse
+  you already marked keeps your colour, and a colour you already named keeps
+  its name. Importing the same file twice adds nothing the second time.
+- Export now includes a backup file, `scriptura.json`, with your notes, boards
+  (with their positions, sizes, colours and connections), highlights and colour
+  names. The Markdown files in the zip are unchanged. Exports made before this
+  bring their notes back; their boards, which were only bullet lists, are
+  listed as left out.
+- New texts for reviewers, in all seven languages: the whole `importer` section
+  of the catalog, listed in the reviewers' checklist.
+
 ## [0.1.0-preview.23] - 2026-12-20
 
 The twenty-third preview fixes where things open. Settings and the other panels
