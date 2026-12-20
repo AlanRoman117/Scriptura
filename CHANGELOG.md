@@ -7,6 +7,13 @@ suffix and is published as a GitHub pre-release.
 
 ## [Unreleased]
 
+## [0.1.0-preview.23] - 2026-12-20
+
+The twenty-third preview fixes where things open. Settings and the other panels
+start at their top, closing them brings you back to the verse you were reading,
+and a new chapter starts at its first verse. There are no new texts for
+reviewers.
+
 ### Fixed
 
 - Settings, Help, your marks, the search results and the library open at their
@@ -644,6 +651,7 @@ interface in Spanish, French and Japanese.
 - **Checks by hand** on real phones, with screen readers, and in Windows high-contrast mode.
 - **Planned, not built:** GraphQL, the hosted JSON API and the AWS deployment.
 
+[0.1.0-preview.23]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.23
 [0.1.0-preview.22]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.22
 [0.1.0-preview.21]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.21
 [0.1.0-preview.20]: https://github.com/AlanRoman117/Scriptura/releases/tag/v0.1.0-preview.20
