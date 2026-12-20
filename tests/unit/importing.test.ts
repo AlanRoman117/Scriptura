@@ -44,6 +44,24 @@ const code = (fn: () => unknown): string | undefined => {
   return undefined;
 };
 
+describe('a loose .md picked beside a backup', () => {
+  test('is listed as with-export, and other files stay not-markdown', () => {
+    const got = collectImport(
+      [
+        { name: BACKUP_FILE, text: backupText({ notes: [note()] }) },
+        { name: 'loose.md', text: '# Loose' },
+        { name: 'cover.png', text: '' },
+      ],
+      books,
+      { now: NOW }
+    );
+    expect(got.skipped).toEqual([
+      { kind: 'file', ref: 'loose.md', reason: 'with-export' },
+      { kind: 'file', ref: 'cover.png', reason: 'not-markdown' },
+    ]);
+  });
+});
+
 describe('whole-file refusals', () => {
   test('invalid JSON', () => {
     expect(code(() => collectImport([{ name: BACKUP_FILE, text: '{nope' }], books))).toBe('bad-json');
@@ -747,7 +765,7 @@ describe('review round', () => {
       { now: NOW }
     );
     expect(got.skipped).toEqual([
-      { kind: 'file', ref: 'loose.md', reason: 'not-markdown' },
+      { kind: 'file', ref: 'loose.md', reason: 'with-export' },
       { kind: 'file', ref: 'other.json', reason: 'not-markdown' },
     ]);
   });

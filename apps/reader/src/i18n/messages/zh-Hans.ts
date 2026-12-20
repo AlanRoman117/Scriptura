@@ -613,13 +613,14 @@ export const zhHans = {
       'board-without-data': '来自旧版导出的看板，没有可以恢复的布局',
       'not-markdown': '导入无法读取的文件',
       'not-text': '不是文本（不是 UTF-8 编码）',
+      'with-export': '与导出文件一起选择了；请单独导入它。',
     },
     errors: {
       'too-large': '这些文件太大，无法导入。单个文件最大 50 MB，全部加起来最大 100 MB。',
       'not-zip': '这个文件不是 zip。',
       'unsupported-zip': '这个 zip 属于 Scriptura 无法打开的类型（已加密、已分卷，或使用了其他压缩方式）。请重新从 Scriptura 导出，或先解压再选择里面的文件。',
       'corrupt': '这个 zip 文件已损坏，无法读取。',
-      'too-many-files': '文件太多。Scriptura 一次最多读取 5,100 个。',
+      'too-many-files': '文件太多。Scriptura 一次最多读取 5,100 个所选文件，zip 里最多 10,000 个文件。',
       'not-text': '有文件不是 UTF-8 文本，无法读取。',
       'no-inflate': '这个浏览器无法打开压缩过的 zip。请先解压再选择里面的文件，或改用更新的浏览器。',
       'bad-json': '备份（scriptura.json）已损坏，无法读取。',
@@ -630,6 +631,9 @@ export const zhHans = {
     },
     confirm: '导入',
     close: '关闭',
+    oneExport: '一次只选一个导出文件。先导入第一个，再导入第二个。',
+    importing: '正在导入…',
+    details: '导入找到的内容',
     done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
       `已导入：${list(
         [

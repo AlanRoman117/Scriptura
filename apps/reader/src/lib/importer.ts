@@ -11,6 +11,7 @@ import { CATALOGS } from '../i18n/catalogs';
 import { BOARDS, HIGHLIGHTS, NOTES, SETTINGS, all, get, writeTogether, type Write } from './db';
 import type { Board } from './canvas';
 import { ImportError } from './import-error';
+import { flushPending } from './pending';
 import {
   collectImport,
   planImport,
@@ -19,7 +20,7 @@ import {
   type ImportPlan,
   type Skipped,
 } from './importing';
-import { COLOR_LABELS, type ColorLabels, type Highlight, type Note } from './notes';
+import { COLOR_LABELS, HIGHLIGHT_COLORS, type ColorLabels, type Highlight, type Note } from './notes';
 import { looksLikeZip, readZip, type ZipText } from './unzip';
 
 /** What may be picked at once, checked from the files' sizes before a byte is read. */
@@ -31,6 +32,22 @@ export const PICK_LIMITS = {
   /** One picked file (a zip is also held to this inside `readZip`). */
   fileBytes: 50 * 1024 * 1024,
 } as const;
+
+/** More than one export picked at once: the second would be silently dropped, so the pick is refused. */
+export class OneExportError extends Error {
+  constructor() {
+    super('one-export');
+    this.name = 'OneExportError';
+  }
+}
+
+/** The device's own stores could not be read (as opposed to a picked file). */
+export class DeviceReadError extends Error {
+  constructor(cause: unknown) {
+    super('device-unreadable', { cause });
+    this.name = 'DeviceReadError';
+  }
+}
 
 /** The list of skipped files is capped like the format's own (`importing.ts`). */
 const SKIP_LIST_CAP = 50;
@@ -81,6 +98,15 @@ export async function readPicked(files: File[]): Promise<{ files: ZipText[]; ski
   }
   if (total > PICK_LIMITS.totalBytes) throw new ImportError('too-large', 'all together');
 
+  // Two exports at once would have one silently dropped (the backup wins), so say so.
+  let backups = 0;
+  for (const file of files) {
+    if (/(^|[\\/])scriptura\.json$/i.test(file.name)) backups++;
+    else if (/\.zip$/i.test(file.name)) backups++;
+    else if (!/\.(json|md)$/i.test(file.name) && looksLikeZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()))) backups++;
+  }
+  if (backups > 1) throw new OneExportError();
+
   const out: ZipText[] = [];
   const skipped: Skipped[] = [];
   let notText = 0;
@@ -129,23 +155,40 @@ export interface Device {
  * import instead.
  */
 export async function readDevice(): Promise<Device> {
-  const [notes, boards, highlights, labels] = await Promise.all([
-    all<Note>(NOTES),
-    all<Board>(BOARDS),
-    all<Highlight>(HIGHLIGHTS),
-    get<ColorLabels>(SETTINGS, COLOR_LABELS),
-  ]);
-  return { notes, boards, highlights, colorLabels: labels ?? {} };
+  try {
+    const [notes, boards, highlights, labels] = await Promise.all([
+      all<Note>(NOTES),
+      all<Board>(BOARDS),
+      all<Highlight>(HIGHLIGHTS),
+      get<ColorLabels>(SETTINGS, COLOR_LABELS),
+    ]);
+    return { notes, boards, highlights, colorLabels: labels ?? {} };
+  } catch (error) {
+    throw new DeviceReadError(error);
+  }
 }
 
+/** A plan, and the colour names it fills in (what the device did not have when it was made). */
+export type PreparedImport = ImportPlan & { fill: ColorLabels };
+
 /** Pick, check and plan. Throws `ImportError` for a file that cannot be imported; writes nothing. */
-export async function prepareImport(files: File[], books: BookChapters): Promise<ImportPlan> {
+export async function prepareImport(files: File[], books: BookChapters): Promise<PreparedImport> {
+  // What the reader has typed in the last moments is only in memory: put it in the stores first,
+  // so the plan is made against what the reader sees.
+  await flushPending();
   const read = await readPicked(files);
   await breathe();
   const incoming = collectImport(read.files, books, { untitledWords: untitledWords() });
   incoming.skipped.push(...read.skipped);
   await breathe();
-  return planImport(await readDevice(), incoming, books);
+  const device = await readDevice();
+  const plan = planImport(device, incoming, books);
+  const fill: ColorLabels = {};
+  for (const color of HIGHLIGHT_COLORS) {
+    const label = plan.colorLabels.merged[color];
+    if (label !== undefined && label !== device.colorLabels[color]) fill[color] = label;
+  }
+  return { ...plan, fill };
 }
 
 /** Does the plan add anything at all? */
@@ -157,16 +200,31 @@ export const hasChanges = (plan: ImportPlan): boolean =>
 
 /**
  * Write a confirmed plan in one transaction. Notes, boards and highlights are
- * `add`ed, so one that has appeared since the preview aborts everything; the
- * colour names are the one record that is replaced, and only ever with
- * `plan.colorLabels.merged`, which holds the device's names too.
+ * `add`ed, so one that has appeared since the preview aborts everything. The
+ * colour names are the one record that is updated, and from what it holds
+ * *inside the transaction*: a name another tab saved while the preview was
+ * open is kept, and only the colours still without one are filled (`fill`).
  */
-export function applyImport(plan: ImportPlan): Promise<void> {
+export async function applyImport(plan: PreparedImport): Promise<void> {
+  await flushPending();
   const adds: Write[] = [
     ...[...plan.notes.add, ...plan.notes.copies].map((n) => ({ store: NOTES, key: n.id, value: n })),
     ...[...plan.boards.add, ...plan.boards.copies].map((b) => ({ store: BOARDS, key: b.id, value: b })),
     ...plan.highlights.add.map((h) => ({ store: HIGHLIGHTS, key: h.id, value: h })),
   ];
-  const puts: Write[] = plan.colorLabels.added > 0 ? [{ store: SETTINGS, key: COLOR_LABELS, value: plan.colorLabels.merged }] : [];
-  return writeTogether(adds, puts);
+  const patch =
+    Object.keys(plan.fill).length > 0
+      ? {
+          store: SETTINGS,
+          key: COLOR_LABELS,
+          update: (current: unknown): ColorLabels => {
+            const labels: ColorLabels = typeof current === 'object' && current !== null ? { ...(current as ColorLabels) } : {};
+            for (const color of HIGHLIGHT_COLORS) {
+              if (plan.fill[color] !== undefined && !labels[color]?.trim()) labels[color] = plan.fill[color];
+            }
+            return labels;
+          },
+        }
+      : undefined;
+  return writeTogether(adds, [], patch);
 }

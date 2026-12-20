@@ -5,7 +5,15 @@ import { announce } from '../lib/announce';
 import { useDismissable } from '../lib/focus';
 import { ImportError } from '../lib/import-error';
 import type { ImportPlan, SkipReason, Skipped } from '../lib/importing';
-import { applyImport, booksOf, hasChanges, prepareImport } from '../lib/importer';
+import {
+  DeviceReadError,
+  OneExportError,
+  applyImport,
+  booksOf,
+  hasChanges,
+  prepareImport,
+  type PreparedImport,
+} from '../lib/importer';
 
 /** Everything the button and the notes under it share. */
 export type ImportFlow = ReturnType<typeof useImportFlow>;
@@ -28,7 +36,7 @@ const SHOWN_PER_REASON = 20;
  *   changes) are read before anything else, and comes back to the button.
  * - Every failure is a code turned into a sentence in the interface language
  *   (`t.importer.errors`), never the browser's or the library's own message,
- *   and is put in an alert.
+ *   and is announced (assertively) and shown.
  *
  * ⚠️ No effect here sets a state to what it already is (the fast-typing rule):
  * the only effect opens the dialog; everything else is an event handler.
@@ -36,8 +44,8 @@ const SHOWN_PER_REASON = 20;
 export function useImportFlow(
   /** The open Bible: import checks every anchor against its books, so it cannot run without one. */
   bible: Bible | null,
-  /** Called once the plan is stored: the app reads its state back from the stores. */
-  onImported: () => Promise<void> | void
+  /** Called once the plan is stored, with what was written: the app adds it to what it shows. */
+  onImported: (written: PreparedImport) => Promise<void> | void
 ) {
   const { t } = useI18n();
   const words = t.importer;
@@ -45,7 +53,7 @@ export function useImportFlow(
   const button = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState<'idle' | 'reading' | 'writing'>('idle');
-  const [plan, setPlan] = useState<ImportPlan | null>(null);
+  const [plan, setPlan] = useState<PreparedImport | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const titleId = useId();
@@ -54,6 +62,9 @@ export function useImportFlow(
   // True the instant a pick starts and until its answer is shown: a second
   // click in the same tick must not start a second read.
   const working = useRef(false);
+  // True from Confirm until the transaction has ended. Read by the dialog's close handlers,
+  // which run in the browser's own time and would see a stale `busy`.
+  const writing = useRef(false);
 
   const finish = (focusButton = true) => {
     setPlan(null);
@@ -66,7 +77,7 @@ export function useImportFlow(
     }
   };
   const cancel = () => {
-    if (busy === 'writing') return;
+    if (writing.current) return;
     finish();
   };
 
@@ -83,8 +94,16 @@ export function useImportFlow(
   }, [plan]);
 
   const failWith = (error: unknown) => {
-    const code = error instanceof ImportError ? error.code : 'unknown';
-    const text = words.errors[code];
+    // Only a failure to read the device's own stores is "your notes could not be read";
+    // a picked file the browser cannot read (a cloud file, say) is not.
+    const text =
+      error instanceof OneExportError
+        ? words.oneExport
+        : error instanceof ImportError
+          ? words.errors[error.code]
+          : error instanceof DeviceReadError
+            ? words.unreadable
+            : words.errors.unknown;
     setProblem(text);
     announce(text, { assertive: true, force: true });
   };
@@ -114,13 +133,7 @@ export function useImportFlow(
       const next = await prepareImport(files, booksOf(bible));
       setPlan(next);
     } catch (error) {
-      if (error instanceof ImportError) failWith(error);
-      else {
-        // The device's own stores could not be read: say that, not "unknown".
-        const text = words.unreadable;
-        setProblem(text);
-        announce(text, { assertive: true, force: true });
-      }
+      failWith(error);
     } finally {
       working.current = false;
       setBusy('idle');
@@ -130,10 +143,13 @@ export function useImportFlow(
   const confirm = async () => {
     if (!plan || working.current) return;
     working.current = true;
+    writing.current = true;
     setBusy('writing');
+    announce(words.importing, { force: true });
     try {
       await applyImport(plan);
     } catch (error) {
+      writing.current = false;
       // An id that appeared since the preview aborts the whole write (ConstraintError).
       const changed = typeof error === 'object' && error !== null && (error as { name?: string }).name === 'ConstraintError';
       const text = changed ? words.changed : words.writeFailed;
@@ -150,9 +166,10 @@ export function useImportFlow(
       highlights: plan.highlights.add.length,
       colourNames: plan.colorLabels.added,
     };
-    // The write is done whatever happens next: say so even if the page cannot reload its lists.
+    writing.current = false;
+    // The write is done whatever happens next: say so even if the page cannot show it.
     try {
-      await onImported();
+      await onImported(plan);
     } catch {
       // The stores hold it; the next load shows it.
     }
@@ -179,6 +196,7 @@ export function useImportFlow(
     picked,
     confirm,
     cancel,
+    writing,
   };
 }
 
@@ -218,19 +236,19 @@ export function ImportButton({ flow }: { flow: ImportFlow }) {
 /** What import says under the buttons, and the preview it opens. */
 export function ImportNotes({ flow }: { flow: ImportFlow }) {
   const { t } = useI18n();
-  const { words, bible, busy, plan, problem, result, dialog, ids, confirm, cancel } = flow;
+  const { words, bible, busy, plan, problem, result, dialog, ids, confirm, cancel, writing } = flow;
   return (
     <>
       <p className="settings__note import__intro" id={ids.note} data-testid="import-intro">
         {bible ? words.intro : words.needsBible}
       </p>
       {problem && (
-        <p className="settings__body import__problem" role="alert" data-testid="import-error">
+        <p className="settings__body import__problem" data-testid="import-error">
           {problem}
         </p>
       )}
       {result && (
-        <p className="settings__body" role="status" data-testid="import-result">
+        <p className="settings__body" data-testid="import-result">
           {result}
         </p>
       )}
@@ -244,10 +262,16 @@ export function ImportNotes({ flow }: { flow: ImportFlow }) {
         tabIndex={-1}
         // Escape is a cancel, unless a write is under way: that one is let finish.
         onCancel={(e) => {
-          if (busy === 'writing') e.preventDefault();
+          if (writing.current) e.preventDefault();
         }}
         onClose={() => {
-          if (plan && busy !== 'writing') cancel();
+          // Chrome lets the page cancel only the first Escape; a second closes the dialog
+          // whatever `onCancel` says. A write cannot be taken back half way, so keep it modal.
+          if (writing.current) {
+            if (dialog.current && !dialog.current.open) dialog.current.showModal();
+            return;
+          }
+          if (plan) cancel();
         }}
       >
         {plan && (
@@ -263,7 +287,7 @@ export function ImportNotes({ flow }: { flow: ImportFlow }) {
             <div
               className="proposal__body import__body"
               role="region"
-              aria-labelledby={ids.title}
+              aria-label={words.details}
               // A region that scrolls can be scrolled from the keyboard (2.1.1).
               tabIndex={0}
             >
@@ -275,7 +299,7 @@ export function ImportNotes({ flow }: { flow: ImportFlow }) {
                 type="button"
                 className="proposal__action"
                 data-testid="import-cancel"
-                disabled={busy === 'writing'}
+                aria-disabled={busy === 'writing' ? true : undefined}
                 onClick={cancel}
               >
                 {hasChanges(plan) ? t.common.cancel : words.close}
@@ -285,10 +309,10 @@ export function ImportNotes({ flow }: { flow: ImportFlow }) {
                   type="button"
                   className="proposal__action proposal__action--primary"
                   data-testid="import-confirm"
-                  disabled={busy === 'writing'}
+                  aria-disabled={busy === 'writing' ? true : undefined}
                   onClick={() => void confirm()}
                 >
-                  {words.confirm}
+                  {busy === 'writing' ? words.importing : words.confirm}
                 </button>
               )}
             </footer>

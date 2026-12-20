@@ -1,5 +1,5 @@
 import { ImportError } from '../../apps/reader/src/lib/import-error';
-import { PICK_LIMITS, booksOf, readPicked, untitledWords } from '../../apps/reader/src/lib/importer';
+import { OneExportError, PICK_LIMITS, booksOf, readPicked, untitledWords } from '../../apps/reader/src/lib/importer';
 import { createZip } from '../../apps/reader/src/lib/zip';
 
 /**
@@ -100,6 +100,26 @@ describe('routing', () => {
     const broken = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6]);
     const c = await code(() => readPicked([file('x.zip', broken)]));
     expect(['corrupt', 'not-zip']).toContain(c);
+  });
+});
+
+describe('one export at a time', () => {
+  const zip = async () =>
+    new Uint8Array(await createZip([{ name: 'notes/a.md', content: '# A\n\nbody\n' }]).arrayBuffer());
+  test('two zips are refused, whatever they are called', async () => {
+    expect(await code(async () => readPicked([file('a.zip', await zip()), file('b.zip', await zip())]))).toBe(
+      'other: OneExportError: one-export'
+    );
+    await expect(readPicked([file('a.dat', await zip()), file('b.zip', await zip())])).rejects.toBeInstanceOf(OneExportError);
+  });
+  test('a zip and a scriptura.json, or two of them, are refused', async () => {
+    await expect(readPicked([file('a.zip', await zip()), file('scriptura.json', '{}')])).rejects.toBeInstanceOf(OneExportError);
+    await expect(readPicked([file('scriptura.json', '{}'), file('scriptura.json', '{}')])).rejects.toBeInstanceOf(OneExportError);
+  });
+  test('one export with loose Markdown, or many Markdown files, is allowed', async () => {
+    const got = await readPicked([file('a.zip', await zip()), file('x.md', '# x')]);
+    expect(got.files.map((f) => f.name)).toEqual(['notes/a.md', 'x.md']);
+    await expect(readPicked([file('1.md', '# 1'), file('2.md', '# 2'), file('other.json', '{}')])).resolves.toBeDefined();
   });
 });
 

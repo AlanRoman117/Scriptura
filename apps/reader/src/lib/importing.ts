@@ -65,7 +65,9 @@ export type SkipReason =
   | 'over-limit'
   | 'board-without-data'
   | 'not-markdown'
-  | 'not-text';
+  | 'not-text'
+  /** A loose `.md` picked beside a backup: the backup wins, import the file on its own. */
+  | 'with-export';
 
 /**
  * A record that was left out. `ref` is only for showing: a short, sanitised
@@ -614,7 +616,7 @@ export function collectImport(
     for (const file of files) {
       if (file === backup) continue;
       if (/\.json$/i.test(file.name) || !isMirrorOfBackup(file.name)) {
-        skip(ctx, 'file', refOf(file.name, '?'), 'not-markdown');
+        skip(ctx, 'file', refOf(file.name, '?'), /\.md$/i.test(file.name) ? 'with-export' : 'not-markdown');
       }
     }
     incoming = fromBackup(backup.text, ctx);

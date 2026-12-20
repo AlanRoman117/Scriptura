@@ -662,13 +662,14 @@ export const ptBR = {
       'board-without-data': 'É um quadro de uma exportação antiga, sem o layout para restaurar',
       'not-markdown': 'Não é um arquivo que a importação consiga ler',
       'not-text': 'Não é texto (não está em UTF-8)',
+      'with-export': 'Escolhido junto com uma exportação; importe-o separadamente.',
     },
     errors: {
       'too-large': 'Estes arquivos são grandes demais para importar. Cada arquivo pode ter até 50 MB, e todos juntos até 100 MB.',
       'not-zip': 'Este arquivo não é um zip.',
       'unsupported-zip': 'Este zip é de um tipo que o Scriptura não consegue abrir (criptografado, dividido ou compactado de outra forma). Exporte de novo pelo Scriptura, ou descompacte e escolha os arquivos de dentro.',
       'corrupt': 'Este arquivo zip está danificado e não pode ser lido.',
-      'too-many-files': 'Arquivos demais. O Scriptura lê até 5.100 de uma vez.',
+      'too-many-files': 'Arquivos demais. O Scriptura lê até 5.100 arquivos escolhidos de uma vez, e até 10.000 dentro de um zip.',
       'not-text': 'Um arquivo não é texto em UTF-8, então não pode ser lido.',
       'no-inflate': 'Este navegador não consegue abrir arquivos zip compactados. Descompacte o arquivo e escolha os de dentro, ou use um navegador mais novo.',
       'bad-json': 'O backup (scriptura.json) está danificado e não pode ser lido.',
@@ -679,6 +680,9 @@ export const ptBR = {
     },
     confirm: 'Importar',
     close: 'Fechar',
+    oneExport: 'Escolha uma exportação por vez. Importe a primeira e depois a segunda.',
+    importing: 'Importando…',
+    details: 'O que a importação encontrou',
     done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
       `Importado: ${list(
         [

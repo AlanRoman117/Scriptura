@@ -99,11 +99,20 @@ export interface Write {
  * word that everything is stored; rejects with the error that aborted it
  * (`ConstraintError` for an existing key, `QuotaExceededError` for no room).
  */
-export function writeTogether(adds: Write[], puts: Write[] = []): Promise<void> {
+export function writeTogether(
+  adds: Write[],
+  puts: Write[] = [],
+  /**
+   * A record to update from what it holds *inside this transaction*: `update`
+   * gets the current value and returns the one to store (or undefined to leave
+   * it). For a record another tab may have changed since the caller looked.
+   */
+  patch?: { store: string; key: string; update: (current: unknown) => unknown }
+): Promise<void> {
   return open().then(
     (db) =>
       new Promise<void>((resolve, reject) => {
-        const stores = [...new Set([...adds, ...puts].map((w) => w.store))];
+        const stores = [...new Set([...adds, ...puts, ...(patch ? [patch] : [])].map((w) => w.store))];
         if (stores.length === 0) return resolve();
         const tx = db.transaction(stores, 'readwrite');
         let failure: unknown = null;
@@ -126,6 +135,21 @@ export function writeTogether(adds: Write[], puts: Write[] = []): Promise<void> 
           for (const w of puts) {
             const request = tx.objectStore(w.store).put(w.value, w.key);
             request.onerror = () => fail(request.error);
+          }
+          if (patch) {
+            const store = tx.objectStore(patch.store);
+            const read = store.get(patch.key);
+            read.onerror = () => fail(read.error);
+            read.onsuccess = () => {
+              try {
+                const next = patch.update(read.result);
+                if (next === undefined) return;
+                const write = store.put(next, patch.key);
+                write.onerror = () => fail(write.error);
+              } catch (error) {
+                fail(error);
+              }
+            };
           }
         } catch (error) {
           // A value the browser cannot store throws here, before any request ran.

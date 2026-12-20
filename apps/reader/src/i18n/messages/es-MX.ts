@@ -627,13 +627,14 @@ export const esMX = {
       'board-without-data': 'Es un tablero de una exportación antigua, sin la disposición para restaurarlo',
       'not-markdown': 'No es un archivo que la importación pueda leer',
       'not-text': 'No es texto (no está en UTF-8)',
+      'with-export': 'Se eligió junto con una exportación; impórtalo por separado.',
     },
     errors: {
       'too-large': 'Estos archivos son demasiado grandes para importarlos. Cada archivo puede pesar hasta 50 MB, y todos juntos hasta 100 MB.',
       'not-zip': 'Este archivo no es un zip.',
       'unsupported-zip': 'Este zip es de un tipo que Scriptura no puede abrir (cifrado, dividido o comprimido de otra forma). Vuelve a exportar desde Scriptura, o descomprímelo y elige los archivos de dentro.',
       'corrupt': 'Este archivo zip está dañado y no se puede leer.',
-      'too-many-files': 'Son demasiados archivos. Scriptura lee hasta 5,100 a la vez.',
+      'too-many-files': 'Son demasiados archivos. Scriptura lee hasta 5,100 archivos elegidos a la vez, y hasta 10,000 dentro de un zip.',
       'not-text': 'Un archivo no es texto en UTF-8, así que no se puede leer.',
       'no-inflate': 'Este navegador no puede abrir archivos zip comprimidos. Descomprime el archivo y elige los de dentro, o usa un navegador más reciente.',
       'bad-json': 'La copia de seguridad (scriptura.json) está dañada y no se puede leer.',
@@ -644,6 +645,9 @@ export const esMX = {
     },
     confirm: 'Importar',
     close: 'Cerrar',
+    oneExport: 'Elige una exportación a la vez. Importa la primera y luego la segunda.',
+    importing: 'Importando…',
+    details: 'Lo que encontró la importación',
     done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
       `Importado: ${list(
         [

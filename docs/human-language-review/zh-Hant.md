@@ -924,11 +924,12 @@ Texts that belong to no screen above.
 | `importer.skipReasons.board-without-data` | A board from an older export, which has no layout to restore | 來自舊版匯出的看板，沒有可以還原的版面 |
 | `importer.skipReasons.not-markdown` | Not a file that import can read | 匯入無法讀取的檔案 |
 | `importer.skipReasons.not-text` | Not text (it is not UTF-8) | 不是文字（不是 UTF-8 編碼） |
+| `importer.skipReasons.with-export` | Picked with an export; import it on its own. | 與匯出檔一起選取了；請單獨匯入它。 |
 | `importer.errors.too-large` | These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB. | 這些檔案太大，無法匯入。單一檔案最大 50 MB，全部加起來最大 100 MB。 |
 | `importer.errors.not-zip` | This file is not a zip. | 這個檔案不是 zip。 |
 | `importer.errors.unsupported-zip` | This zip is of a kind Scriptura cannot open (encrypted, split, or compressed another way). Export again from Scriptura, or unzip it and pick the files inside. | 這個 zip 屬於 Scriptura 無法開啟的類型（已加密、已分割，或使用了其他壓縮方式）。請重新從 Scriptura 匯出，或先解壓縮再選擇裡面的檔案。 |
 | `importer.errors.corrupt` | This zip file is damaged and cannot be read. | 這個 zip 檔案已損毀，無法讀取。 |
-| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 at once. | 檔案太多。Scriptura 一次最多讀取 5,100 個。 |
+| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 picked files at once, and up to 10,000 files inside a zip. | 檔案太多。Scriptura 一次最多讀取 5,100 個所選檔案，zip 裡最多 10,000 個檔案。 |
 | `importer.errors.not-text` | A file is not text in UTF-8, so it cannot be read. | 有檔案不是 UTF-8 文字，無法讀取。 |
 | `importer.errors.no-inflate` | This browser cannot open compressed zip files. Unzip the file and pick the files inside, or use a newer browser. | 這個瀏覽器無法開啟壓縮過的 zip。請先解壓縮再選擇裡面的檔案，或改用較新的瀏覽器。 |
 | `importer.errors.bad-json` | The backup (scriptura.json) is damaged and cannot be read. | 備份（scriptura.json）已損毀，無法讀取。 |
@@ -938,6 +939,9 @@ Texts that belong to no screen above.
 | `importer.errors.unknown` | This could not be imported. Nothing was changed. | 無法匯入。沒有任何內容被更改。 |
 | `importer.confirm` | Import | 匯入 |
 | `importer.close` | Close | 關閉 |
+| `importer.oneExport` | Pick one export at a time. Import the first, then the second. | 一次只選一個匯出檔。先匯入第一個，再匯入第二個。 |
+| `importer.importing` | Importing… | 正在匯入… |
+| `importer.details` | What import found | 匯入找到的內容 |
 | `importer.done` | Imported 12 notes, 2 boards, 40 highlights, and 1 colour name.<br>Imported 1 note. | 已匯入：12 則筆記、2 個看板、40 處標記和1 個顏色名稱。<br>已匯入：1 則筆記。 |
 | `importer.writeFailed` | The import did not finish, and nothing was imported. The device may be out of space. | 匯入沒有完成，也沒有匯入任何內容。裝置可能沒有足夠的空間。 |
 | `importer.changed` | Your notes changed while the preview was open (perhaps in another tab), so nothing was imported. Open Import again to see what is left to add. | 預覽開啟期間你的筆記發生了變化（可能是在另一個分頁中），所以沒有匯入任何內容。請重新開啟「匯入」，查看還有什麼可以新增。 |

@@ -67,6 +67,7 @@ import {
   type Note,
 } from './lib/notes';
 import { MarksPanel } from './components/MarksPanel';
+import type { PreparedImport } from './lib/importer';
 import { chooseNotesFolder, downloadNotes, mirrorNotes, mirroring } from './lib/export';
 import { SearchBar } from './components/SearchBar';
 import { runQuery, resolveReference, type MatchOptions } from './lib/search';
@@ -951,23 +952,39 @@ export function App() {
   }, [notes, boards, highlights, colorLabels, describeCard, renderEmbeddedBoard, words]);
 
   /**
-   * An import has been stored: read everything back from the stores (not
-   * merged into state, so what is on screen is what is saved), then let the
-   * folder mirror write the new notes. Selection and the open board stay.
+   * An import has been stored: show what it wrote.
+   *
+   * ⚠️ **Merged into what is on screen, by id, never replaced from a fresh
+   * read of the stores.** Import only adds, and the page holds edits the stores
+   * do not yet (a title typed a moment ago); a replacement would put the old
+   * text back on screen, and the next keystroke would save it over the new.
+   * It is also built from the plan's own records, so a failed re-read can
+   * never blank the lists. What the device already names a colour stays.
+   * Order is the loaders' (newest first).
    */
-  const reloadAfterImport = useCallback(async () => {
-    const [n, h, l, b] = await Promise.all([
-      listNotes(reportStoreFailure),
-      listHighlights(reportStoreFailure),
-      loadColorLabels(),
-      listBoards(reportStoreFailure),
-    ]);
-    setNotes(n);
-    setHighlights(h);
-    setColorLabels(l);
-    setBoards(b);
-    if (mirroringNow.current) void mirrorNotes(n, wordsNow.current.cards);
-  }, [reportStoreFailure]);
+  const showImported = useCallback((plan: PreparedImport) => {
+    const added = [...plan.notes.add, ...plan.notes.copies];
+    const knownNotes = new Set(notesNow.current.map((n) => n.id));
+    const fresh = added.filter((n) => !knownNotes.has(n.id));
+    setNotes((cur) => {
+      const ids = new Set(cur.map((n) => n.id));
+      return [...cur, ...fresh.filter((n) => !ids.has(n.id))].sort((a, b) => b.updated - a.updated);
+    });
+    setBoards((cur) => {
+      const ids = new Set(cur.map((b) => b.id));
+      return [...cur, ...[...plan.boards.add, ...plan.boards.copies].filter((b) => !ids.has(b.id))].sort(
+        (a, b) => b.updated - a.updated
+      );
+    });
+    setHighlights((cur) => {
+      const ids = new Set(cur.map((h) => h.id));
+      return [...cur, ...plan.highlights.add.filter((h) => !ids.has(h.id))];
+    });
+    if (Object.keys(plan.fill).length > 0) setColorLabels((cur) => ({ ...plan.fill, ...cur }));
+    if (mirroringNow.current && fresh.length > 0) {
+      void mirrorNotes([...notesNow.current, ...fresh], wordsNow.current.cards);
+    }
+  }, []);
 
   const doChooseFolder = useCallback(() => {
     void chooseNotesFolder().then((ok) => {
@@ -1464,7 +1481,7 @@ export function App() {
                   onChooseFolder={doChooseFolder}
                   onExport={doExport}
                   bible={bible}
-                  onImported={reloadAfterImport}
+                  onImported={showImported}
                   onClose={() => setSettingsOpen(false)}
                   onHelp={() => {
                     setSettingsOpen(false);

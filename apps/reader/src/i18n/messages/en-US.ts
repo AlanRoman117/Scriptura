@@ -649,13 +649,14 @@ export const enUS = {
       'board-without-data': 'A board from an older export, which has no layout to restore',
       'not-markdown': 'Not a file that import can read',
       'not-text': 'Not text (it is not UTF-8)',
+      'with-export': 'Picked with an export; import it on its own.',
     },
     errors: {
       'too-large': 'These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB.',
       'not-zip': 'This file is not a zip.',
       'unsupported-zip': 'This zip is of a kind Scriptura cannot open (encrypted, split, or compressed another way). Export again from Scriptura, or unzip it and pick the files inside.',
       'corrupt': 'This zip file is damaged and cannot be read.',
-      'too-many-files': 'Too many files. Scriptura reads up to 5,100 at once.',
+      'too-many-files': 'Too many files. Scriptura reads up to 5,100 picked files at once, and up to 10,000 files inside a zip.',
       'not-text': 'A file is not text in UTF-8, so it cannot be read.',
       'no-inflate': 'This browser cannot open compressed zip files. Unzip the file and pick the files inside, or use a newer browser.',
       'bad-json': 'The backup (scriptura.json) is damaged and cannot be read.',
@@ -666,6 +667,9 @@ export const enUS = {
     },
     confirm: 'Import',
     close: 'Close',
+    oneExport: 'Pick one export at a time. Import the first, then the second.',
+    importing: 'Importing…',
+    details: 'What import found',
     done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
       `Imported ${list(
         [

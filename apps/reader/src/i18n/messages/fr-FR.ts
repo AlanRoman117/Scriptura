@@ -631,13 +631,14 @@ const catalog = {
       'board-without-data': 'Tableau d’un ancien export, sans disposition à restaurer',
       'not-markdown': 'Fichier que l’import ne sait pas lire',
       'not-text': 'Pas du texte (il n’est pas en UTF-8)',
+      'with-export': 'Choisi avec un export ; importez-le séparément.',
     },
     errors: {
       'too-large': 'Ces fichiers sont trop volumineux pour être importés. Un fichier peut peser jusqu’à 50 Mo, et l’ensemble jusqu’à 100 Mo.',
       'not-zip': 'Ce fichier n’est pas un zip.',
       'unsupported-zip': 'Ce zip est d’un type que Scriptura ne sait pas ouvrir (chiffré, fractionné ou compressé autrement). Exportez de nouveau depuis Scriptura, ou décompressez-le et choisissez les fichiers qu’il contient.',
       'corrupt': 'Ce fichier zip est endommagé et ne peut pas être lu.',
-      'too-many-files': 'Trop de fichiers. Scriptura en lit jusqu’à 5 100 à la fois.',
+      'too-many-files': 'Trop de fichiers. Scriptura lit jusqu’à 5 100 fichiers choisis à la fois, et jusqu’à 10 000 fichiers dans un zip.',
       'not-text': 'Un fichier n’est pas du texte en UTF-8 et ne peut pas être lu.',
       'no-inflate': 'Ce navigateur ne peut pas ouvrir les zip compressés. Décompressez le fichier et choisissez ceux qu’il contient, ou utilisez un navigateur plus récent.',
       'bad-json': 'La sauvegarde (scriptura.json) est endommagée et ne peut pas être lue.',
@@ -648,6 +649,9 @@ const catalog = {
     },
     confirm: 'Importer',
     close: 'Fermer',
+    oneExport: 'Choisissez un seul export à la fois. Importez le premier, puis le second.',
+    importing: 'Import en cours…',
+    details: 'Ce que l’import a trouvé',
     done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
       `Importé : ${list(
         [

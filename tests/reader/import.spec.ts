@@ -5,12 +5,14 @@ import {
   NOTE_A,
   NOTE_B,
   SAMPLE,
+  craftZip,
   deflateBomb,
   freshPage,
   oldExport,
   openSettings,
   pickFiles,
   pickersOpened,
+  sampleBackupText,
   sampleExport,
   seed,
   stored,
@@ -169,7 +171,9 @@ test.describe('import', () => {
     await expect(page.getByTestId('import-error')).toHaveText(
       'These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB.'
     );
-    await expect(page.getByTestId('import-error')).toHaveAttribute('role', 'alert');
+    // Said once, through the app's one announcer; the visible paragraph is not a second live region.
+    await expect(page.getByTestId('announcer-alert')).toContainText('These files are too large to import');
+    await expect(page.getByTestId('import-error')).not.toHaveAttribute('role', /.*/);
     await expect(page.getByTestId('import-preview')).toBeHidden();
     // Responsive: a click is answered at once, and nothing was stored.
     await page.getByTestId('settings-close').click();
@@ -316,5 +320,188 @@ test.describe('import', () => {
     // Opened by the handler itself, while the key press still counted as a gesture.
     await expect.poll(() => pickersOpened(page)).toEqual([{ testid: 'import-input', gesture: true }]);
     await page.context().close();
+  });
+
+  test('an edit typed a moment before Confirm is kept on screen and in the store', async ({ browser, baseURL }) => {
+    const zip = await sampleExport(browser, baseURL);
+    const page = await freshPage(browser, baseURL);
+    const mine = { id: '44444444-4444-4444-8444-444444444444', title: 'mine', body: 'mine', created: Date.now() - 5000, updated: Date.now() - 1000 };
+    await seed(page, { notes: [mine] });
+    await page.getByTestId('note-title').fill('mine, edited just now');
+    // Straight into the import, inside the autosave delay.
+    await pickFiles(page, [zipFile(zip)]);
+    await page.getByTestId('import-confirm').click();
+    await expect(page.getByTestId('import-result')).toBeVisible();
+    await page.getByTestId('settings-close').click();
+    await expect(page.getByTestId('note-title')).toHaveValue('mine, edited just now');
+    // The next keystroke saves the edit, not the old title.
+    await page.getByTestId('note-title').press('End');
+    await page.getByTestId('note-title').pressSequentially('!');
+    await expect.poll(async () => (await stored(page)).notes.find((n) => n.id === mine.id)?.title).toBe('mine, edited just now!');
+    expect((await stored(page)).notes).toHaveLength(3);
+    await page.context().close();
+  });
+
+  test('a second Escape while the write is under way does not close the dialog', async ({ browser, baseURL }) => {
+    const zip = await sampleExport(browser, baseURL);
+    const page = await freshPage(browser, baseURL);
+    // Keep the transaction open for a while, as a big import does, by chaining reads on its store.
+    await page.addInitScript(() => {
+      const add = IDBObjectStore.prototype.add;
+      let first = true;
+      IDBObjectStore.prototype.add = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['add']>) {
+        if (first) {
+          first = false;
+          const store = this;
+          const until = performance.now() + 1500;
+          const spin = () => {
+            if (performance.now() < until) store.get('nothing').onsuccess = spin;
+          };
+          spin();
+        }
+        return add.apply(this, args);
+      };
+    });
+    await page.reload();
+    await expect(page.getByTestId('chapter')).toBeVisible({ timeout: 30_000 });
+    await pickFiles(page, [zipFile(zip)]);
+    await page.getByTestId('import-confirm').click();
+    await expect(page.getByTestId('import-confirm')).toHaveText('Importing…');
+    await expect(page.getByTestId('import-confirm')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByTestId('import-confirm')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await page.getByTestId('import-lede').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('import-preview')).toHaveJSProperty('open', true);
+    await expect(page.getByTestId('import-result')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('import-preview')).toHaveJSProperty('open', false);
+    expect((await stored(page)).notes).toHaveLength(2);
+    await page.context().close();
+  });
+
+  test('a colour name saved in another tab while the preview is open is kept', async ({ browser, baseURL }) => {
+    const zip = await sampleExport(browser, baseURL);
+    const page = await freshPage(browser, baseURL);
+    await pickFiles(page, [zipFile(zip)]);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const open = indexedDB.open('scriptura');
+          open.onsuccess = () => {
+            const tx = open.result.transaction('settings', 'readwrite');
+            tx.objectStore('settings').put({ amber: 'Theirs', sky: 'From the other tab' }, 'colorLabels');
+            tx.oncomplete = () => resolve();
+          };
+        })
+    );
+    await page.getByTestId('import-confirm').click();
+    await expect(page.getByTestId('import-result')).toBeVisible();
+    expect((await stored(page)).colorLabels).toEqual({ amber: 'Theirs', sky: 'From the other tab' });
+    await page.context().close();
+  });
+
+  test('a colour name the device already has is kept, and the preview says so', async ({ browser, baseURL }) => {
+    const zip = await sampleExport(browser, baseURL);
+    const page = await freshPage(browser, baseURL);
+    await seed(page, { colorLabels: { amber: 'Mine' } });
+    await pickFiles(page, [zipFile(zip)]);
+    await expect(page.getByTestId('import-kept')).toContainText('1 colour name you already have (yours stays)');
+    await expect(page.getByTestId('import-adds')).not.toContainText('colour name');
+    await page.getByTestId('import-confirm').click();
+    await expect(page.getByTestId('import-result')).not.toContainText('colour name');
+    expect((await stored(page)).colorLabels).toEqual({ amber: 'Mine' });
+    await page.context().close();
+  });
+
+  test('a write that fails part way for any reason stores nothing and says so', async ({ browser, baseURL }) => {
+    const zip = await sampleExport(browser, baseURL);
+    const page = await freshPage(browser, baseURL);
+    await pickFiles(page, [zipFile(zip)]);
+    await page.evaluate(() => {
+      const add = IDBObjectStore.prototype.add;
+      let calls = 0;
+      IDBObjectStore.prototype.add = function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['add']>) {
+        if (++calls === 3) throw new Error('the browser gave up');
+        return add.apply(this, args);
+      };
+    });
+    await page.getByTestId('import-confirm').click();
+    await expect(page.getByTestId('import-error')).toHaveText(
+      'The import did not finish, and nothing was imported. The device may be out of space.'
+    );
+    await expect(page.getByTestId('announcer-alert')).toContainText('The import did not finish');
+    const got = await stored(page);
+    expect([got.notes.length, got.boards.length, got.highlights.length, got.colorLabels]).toEqual([0, 0, 0, null]);
+    await page.context().close();
+  });
+
+  test('a failure to read the device says so, and one to read a picked file does not', async ({ browser, baseURL }) => {
+    const page = await freshPage(browser, baseURL);
+    const file = { name: 'a.md', buffer: Buffer.from('# a') };
+    await page.evaluate(() => {
+      const w = window as unknown as { __getAll: typeof IDBObjectStore.prototype.getAll };
+      w.__getAll = IDBObjectStore.prototype.getAll;
+      IDBObjectStore.prototype.getAll = function () {
+        throw new DOMException('damaged', 'UnknownError');
+      };
+    });
+    await pickFiles(page, [file], 'error');
+    await expect(page.getByTestId('import-error')).toHaveText('Your saved notes could not be read just now, so nothing was imported.');
+    await page.evaluate(() => {
+      const w = window as unknown as { __getAll: typeof IDBObjectStore.prototype.getAll };
+      IDBObjectStore.prototype.getAll = w.__getAll;
+      // A cloud file the browser cannot fetch.
+      Blob.prototype.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
+    });
+    await pickFiles(page, [file], 'error');
+    await expect(page.getByTestId('import-error')).toHaveText('This could not be imported. Nothing was changed.');
+    await page.context().close();
+  });
+
+  test('two exports picked together are refused; Markdown beside one is listed, not read', async ({ browser, baseURL }) => {
+    const zip = await sampleExport(browser, baseURL);
+    const page = await freshPage(browser, baseURL);
+    await pickFiles(page, [zipFile(zip, 'one.zip'), zipFile(zip, 'two.zip')], 'error');
+    await expect(page.getByTestId('import-error')).toHaveText('Pick one export at a time. Import the first, then the second.');
+    await pickFiles(page, [zipFile(zip), { name: 'loose.md', buffer: Buffer.from('# Loose') }]);
+    await expect(page.getByTestId('import-skipped-with-export')).toContainText('Picked with an export; import it on its own.');
+    await expect(page.getByTestId('import-skipped-with-export')).toContainText('loose.md');
+    await expect(page.getByTestId('import-adds')).toContainText('2 notes');
+    await page.context().close();
+  });
+
+  test('deflated, folder-prefixed and Finder-style zips import, with no zip tool needed', async ({ browser, baseURL }) => {
+    const json = sampleBackupText();
+    const marker = `# Génesis\n\n<!-- scriptura:note ${NOTE_A} updated:${new Date(Date.UTC(2026, 5, 1)).toISOString()} -->\n\nhola\n`;
+    const cases = [
+      { name: 'deflated at the root', zip: craftZip([{ name: 'scriptura.json', data: json }]), adds: ['2 notes', '1 board', '2 highlights'] },
+      {
+        name: 'in one folder, with the notes as well',
+        zip: craftZip([
+          { name: 'export/scriptura.json', data: json, flag11: true },
+          { name: 'export/notes/a.md', data: '# a\n', flag11: true },
+        ]),
+        adds: ['2 notes', '1 board'],
+      },
+      {
+        // NFD names without the UTF-8 flag, the resource forks and .DS_Store Finder adds.
+        name: 'as Finder writes it',
+        zip: craftZip([
+          { name: 'export/', data: '', method: 0 },
+          { name: 'export/notes/Ge\u0301nesis.md', data: marker },
+          { name: '__MACOSX/export/notes/._Ge\u0301nesis.md', data: '\u0000\u0005\u0016\u0007' },
+          { name: 'export/.DS_Store', data: 'Bud1' },
+        ]),
+        adds: ['1 note'],
+      },
+    ];
+    for (const c of cases) {
+      const page = await freshPage(browser, baseURL);
+      await pickFiles(page, [zipFile(c.zip)]);
+      for (const text of c.adds) await expect(page.getByTestId('import-adds'), c.name).toContainText(text);
+      await page.getByTestId('import-confirm').click();
+      await expect(page.getByTestId('import-result'), c.name).toBeVisible();
+      await page.context().close();
+    }
   });
 });

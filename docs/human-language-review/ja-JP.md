@@ -922,11 +922,12 @@ Texts that belong to no screen above.
 | `importer.skipReasons.board-without-data` | A board from an older export, which has no layout to restore | 古いエクスポートのボードで、復元できるレイアウトがありません |
 | `importer.skipReasons.not-markdown` | Not a file that import can read | インポートで読めないファイルです |
 | `importer.skipReasons.not-text` | Not text (it is not UTF-8) | テキストではありません（UTF-8 ではありません） |
+| `importer.skipReasons.with-export` | Picked with an export; import it on its own. | エクスポートと一緒に選ばれました。単独でインポートしてください。 |
 | `importer.errors.too-large` | These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB. | ファイルが大きすぎてインポートできません。1ファイルは50 MBまで、合計では100 MBまでです。 |
 | `importer.errors.not-zip` | This file is not a zip. | このファイルは zip ではありません。 |
 | `importer.errors.unsupported-zip` | This zip is of a kind Scriptura cannot open (encrypted, split, or compressed another way). Export again from Scriptura, or unzip it and pick the files inside. | この zip は Scriptura では開けない形式です（暗号化、分割、または別の方法で圧縮）。Scriptura からもう一度エクスポートするか、展開して中のファイルを選んでください。 |
 | `importer.errors.corrupt` | This zip file is damaged and cannot be read. | この zip ファイルは壊れていて読めません。 |
-| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 at once. | ファイルが多すぎます。Scriptura が一度に読めるのは5,100個までです。 |
+| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 picked files at once, and up to 10,000 files inside a zip. | ファイルが多すぎます。Scriptura が一度に読めるのは、選んだファイル5,100個までと、zip の中の10,000個までです。 |
 | `importer.errors.not-text` | A file is not text in UTF-8, so it cannot be read. | UTF-8 のテキストではないファイルがあり、読めません。 |
 | `importer.errors.no-inflate` | This browser cannot open compressed zip files. Unzip the file and pick the files inside, or use a newer browser. | このブラウザーでは圧縮された zip を開けません。ファイルを展開して中のファイルを選ぶか、新しいブラウザーをお使いください。 |
 | `importer.errors.bad-json` | The backup (scriptura.json) is damaged and cannot be read. | バックアップ（scriptura.json）が壊れていて読めません。 |
@@ -936,6 +937,9 @@ Texts that belong to no screen above.
 | `importer.errors.unknown` | This could not be imported. Nothing was changed. | インポートできませんでした。何も変更されていません。 |
 | `importer.confirm` | Import | インポート |
 | `importer.close` | Close | 閉じる |
+| `importer.oneExport` | Pick one export at a time. Import the first, then the second. | エクスポートは一度に1つだけ選んでください。1つ目をインポートしてから、2つ目をインポートしてください。 |
+| `importer.importing` | Importing… | インポート中… |
+| `importer.details` | What import found | インポートで見つかった内容 |
 | `importer.done` | Imported 12 notes, 2 boards, 40 highlights, and 1 colour name.<br>Imported 1 note. | インポートしました：ノート12件、ボード2件、マーク40件、色の名前1件。<br>インポートしました：ノート1件。 |
 | `importer.writeFailed` | The import did not finish, and nothing was imported. The device may be out of space. | インポートが完了せず、何も取り込まれていません。端末の空き容量が足りない可能性があります。 |
 | `importer.changed` | Your notes changed while the preview was open (perhaps in another tab), so nothing was imported. Open Import again to see what is left to add. | プレビューを開いている間にノートが変わったため（別のタブなど）、何も取り込まれていません。もう一度インポートを開いて、残りを確認してください。 |

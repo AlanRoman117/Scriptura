@@ -609,13 +609,14 @@ export const jaJP = {
       'board-without-data': '古いエクスポートのボードで、復元できるレイアウトがありません',
       'not-markdown': 'インポートで読めないファイルです',
       'not-text': 'テキストではありません（UTF-8 ではありません）',
+      'with-export': 'エクスポートと一緒に選ばれました。単独でインポートしてください。',
     },
     errors: {
       'too-large': 'ファイルが大きすぎてインポートできません。1ファイルは50 MBまで、合計では100 MBまでです。',
       'not-zip': 'このファイルは zip ではありません。',
       'unsupported-zip': 'この zip は Scriptura では開けない形式です（暗号化、分割、または別の方法で圧縮）。Scriptura からもう一度エクスポートするか、展開して中のファイルを選んでください。',
       'corrupt': 'この zip ファイルは壊れていて読めません。',
-      'too-many-files': 'ファイルが多すぎます。Scriptura が一度に読めるのは5,100個までです。',
+      'too-many-files': 'ファイルが多すぎます。Scriptura が一度に読めるのは、選んだファイル5,100個までと、zip の中の10,000個までです。',
       'not-text': 'UTF-8 のテキストではないファイルがあり、読めません。',
       'no-inflate': 'このブラウザーでは圧縮された zip を開けません。ファイルを展開して中のファイルを選ぶか、新しいブラウザーをお使いください。',
       'bad-json': 'バックアップ（scriptura.json）が壊れていて読めません。',
@@ -626,6 +627,9 @@ export const jaJP = {
     },
     confirm: 'インポート',
     close: '閉じる',
+    oneExport: 'エクスポートは一度に1つだけ選んでください。1つ目をインポートしてから、2つ目をインポートしてください。',
+    importing: 'インポート中…',
+    details: 'インポートで見つかった内容',
     done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
       `インポートしました：${list(
         [

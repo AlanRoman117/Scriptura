@@ -611,13 +611,14 @@ export const zhHant = {
       'board-without-data': '來自舊版匯出的看板，沒有可以還原的版面',
       'not-markdown': '匯入無法讀取的檔案',
       'not-text': '不是文字（不是 UTF-8 編碼）',
+      'with-export': '與匯出檔一起選取了；請單獨匯入它。',
     },
     errors: {
       'too-large': '這些檔案太大，無法匯入。單一檔案最大 50 MB，全部加起來最大 100 MB。',
       'not-zip': '這個檔案不是 zip。',
       'unsupported-zip': '這個 zip 屬於 Scriptura 無法開啟的類型（已加密、已分割，或使用了其他壓縮方式）。請重新從 Scriptura 匯出，或先解壓縮再選擇裡面的檔案。',
       'corrupt': '這個 zip 檔案已損毀，無法讀取。',
-      'too-many-files': '檔案太多。Scriptura 一次最多讀取 5,100 個。',
+      'too-many-files': '檔案太多。Scriptura 一次最多讀取 5,100 個所選檔案，zip 裡最多 10,000 個檔案。',
       'not-text': '有檔案不是 UTF-8 文字，無法讀取。',
       'no-inflate': '這個瀏覽器無法開啟壓縮過的 zip。請先解壓縮再選擇裡面的檔案，或改用較新的瀏覽器。',
       'bad-json': '備份（scriptura.json）已損毀，無法讀取。',
@@ -628,6 +629,9 @@ export const zhHant = {
     },
     confirm: '匯入',
     close: '關閉',
+    oneExport: '一次只選一個匯出檔。先匯入第一個，再匯入第二個。',
+    importing: '正在匯入…',
+    details: '匯入找到的內容',
     done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
       `已匯入：${list(
         [

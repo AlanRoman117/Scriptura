@@ -18,13 +18,13 @@ reviewed separately; the contracts below are the ones they were held to.
 
 ### How a pick becomes stored records
 
-1. **The button** (`settings-import`) opens the hidden `<input type="file" multiple>` (`import-input`) from its own click handler, with nothing awaited first: iOS Safari only opens a picker from a user gesture. With no Bible open the button explains why it cannot and does nothing.
+1. **The button** (`settings-import`) opens the hidden `<input type="file" multiple>` (`import-input`) from its own click handler, with nothing awaited first: iOS Safari only opens a picker from a user gesture. With no Bible open the button would explain why it cannot and do nothing; that branch is a defence only, since `App` shows no Settings until a Bible has loaded.
 2. **`readPicked`** refuses more than 5,100 files, more than 100 MiB in all or one file over 50 MiB from their sizes, before reading a byte. Bytes that look like a zip go through `readZip(bytes, wantedInZip)` whatever the file is called (a `.zip` that is not one is `not-zip`). `.json` and `.md` are decoded as strict UTF-8; one that is not is skipped and listed (`not-text`), not fatal. Any other name is passed on empty and listed as `not-markdown`.
 3. **`collectImport`** (with the 14 words for "Untitled" from all seven catalogs) checks every record and picks the backup when there is one.
 4. **`readDevice`** reads notes, boards, highlights and colour names fresh from IndexedDB, not from what the page shows. It does not use the app's loaders, which return an empty list for a store that cannot be read: a damaged store would look empty and the colour names would be replaced by the incoming ones alone. A store that cannot be read stops the import (`unreadable`).
 5. **`planImport`** builds the plan; the dialog (`import-preview`) shows it. Nothing has been written.
 6. **Confirm** (`import-confirm`) calls `applyImport`: one transaction across the notes, boards, highlights and settings stores. Notes, boards and highlights are written with `add()`, so a record that has appeared since the preview (another tab) aborts the whole transaction (`ConstraintError`, said as "your notes changed while the preview was open"); the one record that is replaced, the colour names, is written from `plan.colorLabels.merged` only, which holds the device's names as well. The promise resolves on the transaction's `complete`, never on a request's success.
-7. The app reads the four collections back from the stores (not merged into state), lets the folder mirror write the new notes, closes the dialog, returns focus to the button, and announces "Imported 12 notes, 2 boards, and 40 highlights.".
+7. The app **adds what was written to what it shows, by id** (`showImported` in `App.tsx`), lets the folder mirror write the new notes, closes the dialog, returns focus to the button, and announces "Imported 12 notes, 2 boards, and 40 highlights.". It does not replace its lists from a fresh read: see the second review below.
 
 ### Limits
 
@@ -38,6 +38,15 @@ reviewed separately; the contracts below are the ones they were held to.
 | A note's text, a title or name | 200,000 / 1,000 characters | `IMPORT_LIMITS` |
 | A board | 1,000 cards, 5,000 connections | `IMPORT_LIMITS` |
 | Skipped items listed | 50 per kind and reason, then `+N`; the preview shows 20 per reason and "and N more" | `importing.ts`, `ImportControl.tsx` |
+
+### Found in review, and fixed
+
+- **A replace from the stores reverted an unsaved edit** (blocker). The first version re-read notes, boards, highlights and colour names after the write and put them into state; a title typed inside the 600 ms autosave delay was put back to the old text on screen and then saved over the new. Now pending saves are flushed before the plan is made and before it is written, and the result is **merged by id** into what is on screen from the plan's own records (import only adds; the device's colour name wins), so a failed re-read cannot blank anything either.
+- The dialog stays modal while writing: Chrome lets a page cancel only the first Escape, so a second closes it regardless; `onClose` opens it again until the transaction has ended. Confirm and Cancel are `aria-disabled` (not `disabled`, which would drop focus), and Confirm says "Importing…".
+- Colour names are updated **inside the transaction** from what the record holds then, filling only colours still unnamed, so a name saved in another tab during the preview survives.
+- "Your saved notes could not be read" is said only when the device's stores fail to read; a picked file the browser cannot read (a cloud file) is the general "could not be imported".
+- More than one export in a pick (two zips, or a zip and a `scriptura.json`) is refused, because the second would be dropped silently. A loose `.md` beside an export is listed as `with-export`.
+- Settings cannot be closed while import is reading or writing, because closing unmounts the flow with its answer. The button says "Reading…" meanwhile.
 
 ### Trade-offs, decided and written down
 

@@ -922,11 +922,12 @@ Texts that belong to no screen above.
 | `importer.skipReasons.board-without-data` | A board from an older export, which has no layout to restore | Tableau d’un ancien export, sans disposition à restaurer |
 | `importer.skipReasons.not-markdown` | Not a file that import can read | Fichier que l’import ne sait pas lire |
 | `importer.skipReasons.not-text` | Not text (it is not UTF-8) | Pas du texte (il n’est pas en UTF-8) |
+| `importer.skipReasons.with-export` | Picked with an export; import it on its own. | Choisi avec un export ; importez-le séparément. |
 | `importer.errors.too-large` | These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB. | Ces fichiers sont trop volumineux pour être importés. Un fichier peut peser jusqu’à 50 Mo, et l’ensemble jusqu’à 100 Mo. |
 | `importer.errors.not-zip` | This file is not a zip. | Ce fichier n’est pas un zip. |
 | `importer.errors.unsupported-zip` | This zip is of a kind Scriptura cannot open (encrypted, split, or compressed another way). Export again from Scriptura, or unzip it and pick the files inside. | Ce zip est d’un type que Scriptura ne sait pas ouvrir (chiffré, fractionné ou compressé autrement). Exportez de nouveau depuis Scriptura, ou décompressez-le et choisissez les fichiers qu’il contient. |
 | `importer.errors.corrupt` | This zip file is damaged and cannot be read. | Ce fichier zip est endommagé et ne peut pas être lu. |
-| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 at once. | Trop de fichiers. Scriptura en lit jusqu’à 5 100 à la fois. |
+| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 picked files at once, and up to 10,000 files inside a zip. | Trop de fichiers. Scriptura lit jusqu’à 5 100 fichiers choisis à la fois, et jusqu’à 10 000 fichiers dans un zip. |
 | `importer.errors.not-text` | A file is not text in UTF-8, so it cannot be read. | Un fichier n’est pas du texte en UTF-8 et ne peut pas être lu. |
 | `importer.errors.no-inflate` | This browser cannot open compressed zip files. Unzip the file and pick the files inside, or use a newer browser. | Ce navigateur ne peut pas ouvrir les zip compressés. Décompressez le fichier et choisissez ceux qu’il contient, ou utilisez un navigateur plus récent. |
 | `importer.errors.bad-json` | The backup (scriptura.json) is damaged and cannot be read. | La sauvegarde (scriptura.json) est endommagée et ne peut pas être lue. |
@@ -936,6 +937,9 @@ Texts that belong to no screen above.
 | `importer.errors.unknown` | This could not be imported. Nothing was changed. | L’import n’a pas pu se faire. Rien n’a été modifié. |
 | `importer.confirm` | Import | Importer |
 | `importer.close` | Close | Fermer |
+| `importer.oneExport` | Pick one export at a time. Import the first, then the second. | Choisissez un seul export à la fois. Importez le premier, puis le second. |
+| `importer.importing` | Importing… | Import en cours… |
+| `importer.details` | What import found | Ce que l’import a trouvé |
 | `importer.done` | Imported 12 notes, 2 boards, 40 highlights, and 1 colour name.<br>Imported 1 note. | Importé : 12 notes, 2 tableaux, 40 marques et 1 nom de couleur.<br>Importé : 1 note. |
 | `importer.writeFailed` | The import did not finish, and nothing was imported. The device may be out of space. | L’import n’est pas allé jusqu’au bout et rien n’a été importé. L’appareil manque peut-être d’espace. |
 | `importer.changed` | Your notes changed while the preview was open (perhaps in another tab), so nothing was imported. Open Import again to see what is left to add. | Vos notes ont changé pendant que l’aperçu était ouvert (peut-être dans un autre onglet) : rien n’a été importé. Rouvrez Importer pour voir ce qu’il reste à ajouter. |
