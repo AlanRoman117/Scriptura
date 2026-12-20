@@ -939,10 +939,16 @@ export function App() {
   );
 
   const doExport = useCallback(() => {
-    void downloadNotes(notes, boards, describeCard, renderEmbeddedBoard, words.cards).then(() =>
-      setStaleExport(false)
-    );
-  }, [notes, boards, describeCard, renderEmbeddedBoard, words]);
+    void downloadNotes(
+      notes,
+      boards,
+      describeCard,
+      renderEmbeddedBoard,
+      words.cards,
+      highlights,
+      colorLabels
+    ).then(() => setStaleExport(false));
+  }, [notes, boards, highlights, colorLabels, describeCard, renderEmbeddedBoard, words]);
 
   const doChooseFolder = useCallback(() => {
     void chooseNotesFolder().then((ok) => {
