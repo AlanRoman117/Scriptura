@@ -66,6 +66,7 @@ const decoder = (): TextDecoder => new TextDecoder('utf-8', { fatal: true });
  * - Over a limit (count, one file, all together): refused whole, `too-large`
  *   or `too-many-files`, before reading anything.
  * - Bytes that look like a zip: opened by `readZip`, whatever the file is called.
+ *   A file named `.zip` whose bytes are not one is refused (`not-zip`).
  * - `.json` and `.md`: strict UTF-8. One that is not is skipped and listed
  *   (`not-text`), not fatal: the others may be fine.
  * - Anything else is passed on with no text so that `collectImport` lists it
@@ -94,6 +95,8 @@ export async function readPicked(files: File[]): Promise<{ files: ZipText[]; ski
       out.push(...(await readZip(bytes, wantedInZip)));
       continue;
     }
+    // Named like a zip and not one: say so, rather than the vaguer "nothing to import".
+    if (/\.zip$/i.test(name)) throw new ImportError('not-zip');
     if (!textual) {
       out.push({ name, text: '' });
       continue;

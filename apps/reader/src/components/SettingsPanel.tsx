@@ -325,7 +325,7 @@ export function SettingsPanel({
             {words.exportAll}
           </button>
           <ImportButton flow={importFlow} />
-          <button type="button" className="settings__action" onClick={onChooseFolder}>
+          <button type="button" className="settings__action" data-testid="settings-mirror" onClick={onChooseFolder}>
             {mirroring ? words.anotherFolder : words.mirror}
           </button>
         </div>

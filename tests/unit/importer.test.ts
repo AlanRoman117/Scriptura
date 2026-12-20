@@ -65,10 +65,12 @@ describe('routing', () => {
     expect(got.files).toEqual([{ name: 'notes/a.md', text: '# A\n\nbody\n' }]);
     expect(got.skipped).toEqual([]);
   });
-  test('text that is not a zip, named .zip, is not-zip or read as text, never trusted by its name', async () => {
-    const got = await readPicked([file('fake.zip', 'just words')]);
-    // Not a zip by its bytes and not .json/.md: passed on with no text, to be listed as skipped.
-    expect(got.files).toEqual([{ name: 'fake.zip', text: '' }]);
+  test('a file named .zip that is not one is refused as not-zip', async () => {
+    expect(await code(() => readPicked([file('fake.zip', 'just words')]))).toBe('not-zip');
+  });
+  test('a file that is neither a zip nor .json/.md is passed on without being read, to be listed as skipped', async () => {
+    const got = await readPicked([file('picture.png', new Uint8Array([0x89, 0x50, 0x4e, 0x47]))]);
+    expect(got.files).toEqual([{ name: 'picture.png', text: '' }]);
   });
   test('.md and .json are strict UTF-8, and a BOM is dropped', async () => {
     const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('# Hi')]);
