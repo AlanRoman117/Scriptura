@@ -85,6 +85,12 @@ export interface Incoming {
   colorLabels: ColorLabels;
   skipped: Skipped[];
   source: 'backup' | 'export-markdown' | 'markdown';
+  /**
+   * Notes that were given a fresh id because their file had none (plain
+   * Markdown), so the only way to know one is already on the device is its
+   * content. Absent: every note of a `markdown` source, none of the others.
+   */
+  freshIds?: ReadonlySet<string>;
 }
 
 /* ── Sanitising and small checks ────────────────────────────────────────── */
@@ -152,6 +158,12 @@ interface Ctx {
 const SKIP_LIST_CAP = 50;
 
 function skip(ctx: Ctx, kind: Skipped['kind'], ref: string, reason: SkipReason): void {
+  // `over-limit` entries are few (a handful, plus one per board) and each says
+  // how many records went; folding them would make the count meaningless.
+  if (reason === 'over-limit') {
+    ctx.skipped.push({ kind, ref, reason });
+    return;
+  }
   const key = `${kind}:${reason}`;
   const n = ctx.seen.get(key) ?? 0;
   ctx.seen.set(key, n + 1);
@@ -596,6 +608,7 @@ export function collectImport(
   } else {
     const notes: Note[] = [];
     const seen = new Set<string>();
+    const freshIds = new Set<string>();
     let exported = false;
     let over = 0;
     for (const file of files) {
@@ -622,6 +635,7 @@ export function collectImport(
       } else {
         seen.add(result.note.id);
         exported ||= result.exported;
+        if (!result.exported) freshIds.add(result.note.id);
         notes.push(result.note);
       }
     }
@@ -633,6 +647,7 @@ export function collectImport(
       colorLabels: {},
       skipped: ctx.skipped,
       source: exported ? 'export-markdown' : 'markdown',
+      freshIds,
     };
   }
   incoming.skipped = finishSkipped(ctx);
@@ -731,7 +746,14 @@ const maskFences = (body: string): string => mapFenceIds(body, (id) => (UUID.tes
  * mapped, so a note and a board that refer to each other can be matched.
  *
  * The device's own boards are compared as the same checks would rebuild them
- * (pass `books`), so importing a device's own backup finds nothing to change.
+ * (hence `books`, required: without the Bible a device's own cards could not be
+ * checked and its backup would find boards to copy).
+ *
+ * What counts as "the device already holds that content" is narrow: the same
+ * id, or for a conflicting id a note or board with the same content **and the
+ * same `created`** (an earlier import's copy keeps it), so an unrelated empty
+ * note is never taken for the one in the file. Only notes with fresh ids
+ * (plain Markdown, `freshIds`) match on content alone.
  *
  * References follow: a board's note cards, and the ```scriptura-board fences
  * in notes that are added or copied. Plain `.md` files (fresh ids every read)
@@ -742,7 +764,8 @@ const maskFences = (body: string): string => mapFenceIds(body, (id) => (UUID.tes
 export function planImport(
   device: { notes: Note[]; boards: Board[]; highlights: Highlight[]; colorLabels: ColorLabels },
   incoming: Incoming,
-  opts: { newId?: () => string; books?: BookChapters } = {}
+  books: BookChapters,
+  opts: { newId?: () => string } = {}
 ): ImportPlan {
   const mint = opts.newId ?? (() => crypto.randomUUID());
   const used = new Set<string>([
@@ -764,21 +787,34 @@ export function planImport(
 
   /* Notes: where each incoming note ends up. */
   const deviceNotes = new Map(device.notes.map((n) => [n.id.toLowerCase(), n]));
-  const noteIndex = new Map<string, { id: string; masked: string }[]>();
+  const noteIndex = new Map<string, { id: string; masked: string; created: number }[]>();
   for (const n of device.notes) {
     const masked = maskFences(cleanText(n.body));
     const key = `${cleanLine(n.title)}\0${masked.length}`;
     const list = noteIndex.get(key);
-    const entry = { id: n.id.toLowerCase(), masked };
+    const entry = { id: n.id.toLowerCase(), masked, created: n.created };
     if (list) list.push(entry);
     else noteIndex.set(key, [entry]);
   }
   const noteTarget = new Map<string, string>();
   const noteFate = incoming.notes.map((note) => {
     const sameId = deviceNotes.get(note.id);
-    const masked = maskFences(note.body);
-    const same = (noteIndex.get(`${note.title}\0${masked.length}`) ?? []).filter((e) => e.masked === masked);
-    const hit = same.find((e) => e.id === note.id) ?? (sameId || incoming.source === 'markdown' ? same[0] : undefined);
+    const isFresh = incoming.freshIds ? incoming.freshIds.has(note.id) : incoming.source === 'markdown';
+    // A new id with real content of its own is simply new: no scan.
+    let hit: { id: string } | undefined;
+    if (sameId || isFresh) {
+      const masked = maskFences(note.body);
+      let related: { id: string } | undefined;
+      for (const e of noteIndex.get(`${note.title}\0${masked.length}`) ?? []) {
+        if (e.masked !== masked) continue;
+        if (e.id === note.id) {
+          hit = e;
+          break;
+        }
+        if (!related && (isFresh || e.created === note.created)) related = e;
+      }
+      hit ??= related;
+    }
     if (hit) {
       noteTarget.set(note.id, hit.id);
       return 'same' as const;
@@ -792,15 +828,15 @@ export function planImport(
   });
 
   /* Boards, with their note cards pointed at where the notes ended up. */
-  const bookCtx = makeCtx(opts.books ?? null, Date.now(), () => 'x');
+  const bookCtx = makeCtx(books, Date.now(), () => 'x');
   const deviceBoards = new Map(device.boards.map((b) => [b.id.toLowerCase(), b]));
   const boardKey = (b: Board) => `${b.name}\0${b.nodes.length}\0${b.edges.length}`;
-  const boardIndex = new Map<string, { id: string; board: Board }[]>();
+  const boardIndex = new Map<string, { id: string; board: Board; created: number }[]>();
   for (const raw of device.boards) {
     const checked = checkBoard(raw, bookCtx, new Set());
     const board = typeof checked === 'string' ? raw : checked;
     const list = boardIndex.get(boardKey(board));
-    const entry = { id: raw.id.toLowerCase(), board };
+    const entry = { id: raw.id.toLowerCase(), board, created: raw.created };
     if (list) list.push(entry);
     else boardIndex.set(boardKey(board), [entry]);
   }
@@ -814,8 +850,19 @@ export function planImport(
   const boardTarget = new Map<string, string>();
   const boardFate = pointed.map((board) => {
     const sameId = deviceBoards.get(board.id);
-    const same = (boardIndex.get(boardKey(board)) ?? []).filter((e) => sameBoard(e.board, board));
-    const hit = same.find((e) => e.id === board.id) ?? (sameId ? same[0] : undefined);
+    let hit: { id: string } | undefined;
+    if (sameId) {
+      let related: { id: string } | undefined;
+      for (const e of boardIndex.get(boardKey(board)) ?? []) {
+        if (!sameBoard(e.board, board)) continue;
+        if (e.id === board.id) {
+          hit = e;
+          break;
+        }
+        if (!related && e.created === board.created) related = e;
+      }
+      hit ??= related;
+    }
     if (hit) {
       boardTarget.set(board.id, hit.id);
       return 'same' as const;

@@ -112,7 +112,7 @@ describe('the export zip', () => {
 
   test('the same backup imported again is unchanged on the device it made', async () => {
     const incoming = collectImport(await entries(zip()), books, { now: NOW });
-    const plan = planImport({ notes, boards, highlights, colorLabels }, incoming);
+    const plan = planImport({ notes, boards, highlights, colorLabels }, incoming, books);
     expect(plan.notes).toEqual({ add: [], copies: [], unchanged: 2 });
     expect(plan.boards).toEqual({ add: [], copies: [], unchanged: 1 });
     expect(plan.highlights).toEqual({ add: [], kept: 2 });

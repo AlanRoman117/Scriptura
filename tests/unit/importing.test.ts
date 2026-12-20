@@ -266,7 +266,7 @@ describe('hostile JSON', () => {
     expect(got.colorLabels).toEqual({ amber: 'ok' });
     expect(got.skipped.map((s) => s.ref).sort()).toEqual(['__proto__', 'constructor']);
     clean();
-    const plan = planImport({ notes: [], boards: [], highlights: [], colorLabels: {} }, got);
+    const plan = planImport({ notes: [], boards: [], highlights: [], colorLabels: {} }, got, books);
     expect(Object.keys(plan.notes.add[0])).not.toContain('__proto__');
     clean();
   });
@@ -456,7 +456,7 @@ describe('planImport', () => {
     const plan = planImport(
       dev({ notes: [n(A, 'same', 'x'), n(B, 'mine', 'device')] }),
       inc({ notes: [n(A, 'same', 'x'), n(B, 'mine', 'theirs'), n(C, 'new', 'y')] }),
-      { newId: seq() }
+      books, { newId: seq() }
     );
     expect(plan.notes.unchanged).toBe(1);
     expect(plan.notes.add).toEqual([n(C, 'new', 'y')]);
@@ -465,7 +465,7 @@ describe('planImport', () => {
 
   test('never overwrites: a copy never takes the id of anything on the device or in the file', () => {
     const taken = '99999999-9999-4999-8999-000000000001';
-    const plan = planImport(dev({ notes: [n(A, 'a', '1'), n(taken, 'z', 'z')] }), inc({ notes: [n(A, 'a', '2')] }), { newId: seq() });
+    const plan = planImport(dev({ notes: [n(A, 'a', '1'), n(taken, 'z', 'z')] }), inc({ notes: [n(A, 'a', '2')] }), books, { newId: seq() });
     expect(plan.notes.copies[0].id).toBe('99999999-9999-4999-8999-000000000002');
   });
 
@@ -481,7 +481,7 @@ describe('planImport', () => {
     const plan = planImport(
       dev({ notes: [n(A, 'T', 'device version')], boards: [bd(C, 'Board', { nodes: [] }), bd(D, 'Same')] }),
       incoming,
-      { newId: seq() }
+      books, { newId: seq() }
     );
     // A is a copy (id 1), C is a copy (id 2), D unchanged, B is added.
     const noteCopy = plan.notes.copies[0];
@@ -503,7 +503,7 @@ describe('planImport', () => {
     const plan = planImport(
       dev({ boards: [bd(C, 'device board')] }),
       inc({ notes: [n(B, 'New', fence(C))], boards: [bd(C, 'their board'), bd(D, 'extra', { nodes: [{ id: 'k', kind: 'note', x: 0, y: 0, noteId: B }] })] }),
-      { newId: seq() }
+      books, { newId: seq() }
     );
     expect(plan.notes.add[0].body).toBe(fence(plan.boards.copies[0].id));
     expect(plan.boards.add[0].nodes[0].noteId).toBe(B);
@@ -515,7 +515,8 @@ describe('planImport', () => {
     });
     const plan = planImport(
       dev({ highlights: [h('john', 1, 'amber')] }),
-      inc({ highlights: [h('john', 1, 'rose'), h('john', 2, 'sky')] })
+      inc({ highlights: [h('john', 1, 'rose'), h('john', 2, 'sky')] }),
+      books
     );
     expect(plan.highlights).toEqual({ add: [h('john', 2, 'sky')], kept: 1 });
   });
@@ -523,14 +524,15 @@ describe('planImport', () => {
   test('colour labels fill only colours the device has not named', () => {
     const plan = planImport(
       dev({ colorLabels: { amber: 'Mine', rose: '  ' } }),
-      inc({ colorLabels: { amber: 'Theirs', rose: 'Filled', sky: 'New' } })
+      inc({ colorLabels: { amber: 'Theirs', rose: 'Filled', sky: 'New' } }),
+      books
     );
     expect(plan.colorLabels).toEqual({ merged: { amber: 'Mine', rose: 'Filled', sky: 'New' }, added: 2, kept: 1 });
   });
 
   test('skipped is passed through', () => {
     const skipped = [{ kind: 'file' as const, ref: 'x', reason: 'not-markdown' as const }];
-    expect(planImport(dev(), inc({ notes: [n(A, 't', 'b')], skipped })).skipped).toBe(skipped);
+    expect(planImport(dev(), inc({ notes: [n(A, 't', 'b')], skipped }), books).skipped).toBe(skipped);
   });
 
   test('a full backup imported twice: all added the first time, all unchanged the second', async () => {
@@ -543,14 +545,14 @@ describe('planImport', () => {
     };
     const files = await entries(exportNotes(source.notes, source.boards, undefined, undefined, undefined, source.highlights, source.colorLabels));
     const incoming = collectImport(files, books, { now: NOW });
-    const first = planImport(dev(), incoming);
+    const first = planImport(dev(), incoming, books);
     expect(first.notes.add).toEqual(source.notes);
     expect(first.boards.add).toEqual(source.boards);
     expect(first.highlights.add).toEqual(source.highlights);
     expect(first.colorLabels.merged).toEqual(source.colorLabels);
     expect(first.notes.copies.length + first.boards.copies.length).toBe(0);
 
-    const second = planImport({ notes: first.notes.add, boards: first.boards.add, highlights: first.highlights.add, colorLabels: first.colorLabels.merged }, incoming);
+    const second = planImport({ notes: first.notes.add, boards: first.boards.add, highlights: first.highlights.add, colorLabels: first.colorLabels.merged }, incoming, books);
     expect(second.notes).toEqual({ add: [], copies: [], unchanged: 2 });
     expect(second.boards).toEqual({ add: [], copies: [], unchanged: 1 });
     expect(second.highlights).toEqual({ add: [], kept: 1 });
@@ -593,7 +595,7 @@ describe('review round', () => {
     let device: Device = { ...empty(), notes: [{ id: A, title: 'T', body: 'mine', created: NOW - 9, updated: NOW - 8 }] };
     const counts: number[][] = [];
     for (let round = 1; round <= 3; round++) {
-      const p = planImport(device, inc, { newId, books });
+      const p = planImport(device, inc, books, { newId });
       counts.push([p.notes.add.length, p.notes.copies.length, p.notes.unchanged, p.boards.add.length, p.boards.copies.length, p.boards.unchanged]);
       device = merge(device, p);
     }
@@ -622,14 +624,14 @@ describe('review round', () => {
       highlights: [],
       colorLabels: {},
     };
-    const first = planImport(device, inc, { newId, books });
+    const first = planImport(device, inc, books, { newId });
     expect([first.notes.copies.length, first.boards.copies.length]).toEqual([1, 1]);
     // The copied note points at the copied board, and the copied board at the copied note.
     expect(first.notes.copies[0].body).toBe('theirs\n\n' + fence(first.boards.copies[0].id));
     expect(first.boards.copies[0].nodes[0].noteId).toBe(first.notes.copies[0].id);
     device = merge(device, first);
     for (let round = 2; round <= 3; round++) {
-      const p = planImport(device, inc, { newId, books });
+      const p = planImport(device, inc, books, { newId });
       expect([p.notes.add.length, p.notes.copies.length, p.boards.add.length, p.boards.copies.length]).toEqual([0, 0, 0, 0]);
       expect([p.notes.unchanged, p.boards.unchanged]).toEqual([1, 1]);
       device = merge(device, p);
@@ -645,7 +647,7 @@ describe('review round', () => {
     const newId = seqId();
     let device: Device = { ...empty(), notes: [{ id: A, title: 'T', body: 'mine', created: NOW - 9, updated: NOW - 8 }] };
     for (let round = 1; round <= 3; round++) {
-      const p = planImport(device, inc, { newId, books });
+      const p = planImport(device, inc, books, { newId });
       expect([p.notes.copies.length, p.notes.unchanged]).toEqual(round === 1 ? [1, 0] : [0, 1]);
       device = merge(device, p);
     }
@@ -657,7 +659,7 @@ describe('review round', () => {
     let device = empty();
     for (let round = 1; round <= 3; round++) {
       const inc = collectImport(files, books, { now: NOW });
-      const p = planImport(device, inc, { books });
+      const p = planImport(device, inc, books);
       expect([p.notes.add.length, p.notes.unchanged]).toEqual(round === 1 ? [1, 0] : [0, 1]);
       device = merge(device, p);
     }
@@ -686,7 +688,7 @@ describe('review round', () => {
     };
     const files = await entries(exportNotes(messy.notes, messy.boards));
     const inc = collectImport(files, books, { now: NOW });
-    const p = planImport(messy, inc, { books });
+    const p = planImport(messy, inc, books);
     expect(p.notes).toEqual({ add: [], copies: [], unchanged: 1 });
     expect(p.boards).toEqual({ add: [], copies: [], unchanged: 1 });
   });
@@ -784,7 +786,7 @@ describe('review round', () => {
         boards: [{ id: C, name: 'Y', nodes: [], edges: [], created: NOW, updated: NOW }],
         highlights: [], colorLabels: {}, skipped: [], source: 'backup',
       };
-      const p = planImport(device, incoming, { newId: seqId() });
+      const p = planImport(device, incoming, books, { newId: seqId() });
       return { body: p.notes.add[0].body, copy: p.boards.copies[0].id };
     };
     test.each([
@@ -816,6 +818,83 @@ describe('review round', () => {
       const t = Date.now();
       run(body);
       expect(Date.now() - t).toBeLessThan(2000);
+    });
+  });
+
+  describe('second review: matching, per-note fresh ids, over-limit', () => {
+    const nn = (id: string, title: string, body: string, created = NOW - 5): Note => ({ id, title, body, created, updated: NOW - 4 });
+    const bdd = (id: string, name: string, extra: Partial<Board> = {}): Board => ({ id, name, nodes: [], edges: [], created: NOW - 5, updated: NOW - 4, ...extra });
+    const incc = (o: Partial<Incoming>): Incoming => ({ notes: [], boards: [], highlights: [], colorLabels: {}, skipped: [], source: 'backup', ...o });
+    const E2 = '66666666-6666-4666-8666-666666666666';
+
+    test('a conflicting note is never bound to an unrelated device note of equal content', () => {
+      const p = planImport(
+        { ...empty(), notes: [nn(A, 'mine', 'device', 100 + NOW - 200), nn(E2, '', '', NOW - 999)] },
+        incc({
+          notes: [nn(A, '', '')],
+          boards: [bdd(C, 'b', { nodes: [{ id: 'k', kind: 'note', x: 0, y: 0, noteId: A }] })],
+        }),
+        books,
+        { newId: seqId() }
+      );
+      // A is a conflict and E2 is another note made at another time: A becomes a copy.
+      expect(p.notes.copies).toHaveLength(1);
+      expect(p.notes.unchanged).toBe(0);
+      expect(p.boards.add[0].nodes[0].noteId).toBe(p.notes.copies[0].id);
+      expect(p.boards.add[0].nodes[0].noteId).not.toBe(E2);
+    });
+
+    test('a conflicting board is not bound to an unrelated board of equal content either', () => {
+      const p = planImport(
+        { ...empty(), boards: [bdd(C, 'mine'), { ...bdd(D, 'theirs'), created: NOW - 999 }] },
+        incc({ boards: [bdd(C, 'theirs')] }),
+        books,
+        { newId: seqId() }
+      );
+      expect(p.boards.copies).toHaveLength(1);
+      expect(p.boards.unchanged).toBe(0);
+    });
+
+    test('a set with one exported note and one plain .md is idempotent on round 2', () => {
+      const stamp = new Date(NOW).toISOString();
+      const files = [
+        { name: 'notes/T.md', text: `# T\n\n<!-- scriptura:note ${A} updated:${stamp} -->\n\nb\n` },
+        { name: 'notes/plain.md', text: '# Plain\n\nhello\n' },
+      ];
+      let device = empty();
+      for (let round = 1; round <= 3; round++) {
+        const inc = collectImport(files, books, { now: NOW });
+        expect(inc.source).toBe('export-markdown');
+        expect(inc.freshIds?.size).toBe(1);
+        const p = planImport(device, inc, books);
+        expect([p.notes.add.length, p.notes.unchanged]).toEqual(round === 1 ? [2, 0] : [0, 2]);
+        device = merge(device, p);
+      }
+      expect(device.notes).toHaveLength(2);
+    });
+
+    test('over-limit entries are never folded by the cap, and count records', () => {
+      const uid = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+      const many = Array.from({ length: IMPORT_LIMITS.boards + 60 }, (_, i) => ({
+        id: uid(100 + i),
+        name: 'b',
+        nodes: i < 60 ? Array.from({ length: IMPORT_LIMITS.boardNodes + 1 }, (_, k) => ({ id: 'n' + k, kind: 'text', x: 0, y: 0 })) : [],
+        edges: [],
+      }));
+      const got = collect({ boards: many });
+      const over = got.skipped.filter((s) => s.reason === 'over-limit');
+      expect(over).toHaveLength(61);
+      expect(over.filter((s) => s.ref.endsWith('/nodes +1'))).toHaveLength(60);
+      expect(over[over.length - 1]).toEqual({ kind: 'board', ref: '+60', reason: 'over-limit' });
+    });
+
+    test('the device-side scan stays cheap with many same-titled notes', () => {
+      const dn = Array.from({ length: 3000 }, (_, i) => nn(`00000000-0000-4000-8000-${String(10000 + i).padStart(12, '0')}`, 'Untitled', 'x'.repeat(1994) + String(i).padStart(6, '0')));
+      const inn = dn.map((d, i) => ({ ...d, body: 'x'.repeat(1994) + String(i + 3000).padStart(6, '0') }));
+      const t = Date.now();
+      const p = planImport({ ...empty(), notes: dn }, incc({ notes: inn }), books, { newId: seqId() });
+      expect(p.notes.copies).toHaveLength(3000);
+      expect(Date.now() - t).toBeLessThan(5000);
     });
   });
 });
