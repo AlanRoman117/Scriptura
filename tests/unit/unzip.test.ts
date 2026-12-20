@@ -298,14 +298,14 @@ describe('readZip: wanted', () => {
 });
 
 describe('readZip: hostile input', () => {
-  test('deflate bomb whose header declares a small size: too-large, stopped mid-stream', async () => {
+  test('deflate bomb whose header declares a small size: too-large', async () => {
     const zeros = new Uint8Array(20 * 1024 * 1024); // 20 MB of zeros, a few KB deflated
     const spec = deflated('bomb.md', zeros, { over: { size: 100 } });
     expect(spec.data.length).toBeLessThan(100 * 1024);
     await expectCode(readZip(build([spec]), all, SMALL), 'too-large');
   });
 
-  test('deflate bomb whose header declares a size over the entry limit: too-large', async () => {
+  test('an honest header declaring a size over the entry limit is refused as too-large', async () => {
     const zeros = new Uint8Array(1024 * 1024);
     await expectCode(readZip(build([deflated('big.md', zeros)]), all, SMALL), 'too-large');
   });
@@ -449,20 +449,21 @@ describe('readZip: hostile input', () => {
     );
   });
 
-  test('non-ASCII name without flag bit 11: unsupported-zip', async () => {
-    const zip = build([{ name: new Uint8Array([0x82, 0x2e, 0x6d, 0x64]), data: enc.encode('x'), flags: 0 }]);
-    await expectCode(readZip(zip, all), 'unsupported-zip');
-  });
-
   test('an ASCII name without flag bit 11 is fine', async () => {
     expect(await readZip(build([stored('a.md', 'x', { flags: 0 })]), all)).toEqual([
       { name: 'a.md', text: 'x' },
     ]);
   });
 
-  test('invalid UTF-8 in a name that claims flag bit 11: corrupt', async () => {
-    const zip = build([{ name: new Uint8Array([0xc3, 0x28]), data: enc.encode('x'), flags: 0x0800 }]);
-    await expectCode(readZip(zip, all), 'corrupt');
+  test('invalid UTF-8 in a name that claims flag bit 11: the entry is skipped, never offered', async () => {
+    const zip = build([
+      { name: new Uint8Array([0xc3, 0x28]), data: enc.encode('x'), flags: 0x0800 },
+      stored('ok.md', 'fine'),
+    ]);
+    const offered: string[] = [];
+    const got = await readZip(zip, (n) => (offered.push(n), true));
+    expect(offered).toEqual(['ok.md']);
+    expect(got).toEqual([{ name: 'ok.md', text: 'fine' }]);
   });
 
   test('invalid UTF-8 content, stored and deflated: not-text', async () => {
@@ -527,5 +528,237 @@ describe('readZip: no DecompressionStream', () => {
       }
     } as unknown as typeof DecompressionStream;
     await expectCode(readZip(build([deflated('a.md', 'hello')]), all), 'no-inflate');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Names without flag bit 11, as real tools write them.
+// ---------------------------------------------------------------------------
+
+const FIXTURES = join(process.cwd(), 'tests', 'fixtures', 'unzip');
+const fixture = (name: string) => new Uint8Array(readFileSync(join(FIXTURES, name)));
+const nfd = (s: string) => s.normalize('NFD');
+const nfdNote = nfd('Génesis');
+
+describe('readZip: names', () => {
+  test('UTF-8 (NFD) without flag 11, as macOS and iOS write it: read, not normalised', async () => {
+    const name = enc.encode(`notes/${nfdNote}.md`);
+    const got = await readZip(build([{ name, data: enc.encode('x'), flags: 0 }]), all);
+    expect(got).toEqual([{ name: `notes/${nfdNote}.md`, text: 'x' }]);
+    expect(got[0].name).not.toBe(`notes/${'Génesis'.normalize('NFC')}.md`);
+  });
+
+  test('CP437 without flag 11, as older Windows writes it', async () => {
+    // 0x82 = é, 0xA4 = ñ in CP437; the bytes are not valid UTF-8.
+    const name = new Uint8Array([...enc.encode('notes/G'), 0x82, ...enc.encode('nesis-'), 0xa4, ...enc.encode('.md')]);
+    const got = await readZip(build([{ name, data: enc.encode('x'), flags: 0 }]), all);
+    expect(got[0].name).toBe('notes/Génesis-ñ.md');
+  });
+
+  test('no CP437 byte decodes to a separator, dot or NUL', async () => {
+    const high = new Uint8Array(128).map((_, i) => 0x80 + i);
+    // Bytes 0x80..0xFF are not valid UTF-8 as a run, so this takes the CP437 path.
+    const got = await readZip(build([{ name: high, data: enc.encode('x'), flags: 0 }]), all);
+    expect(got[0].name).toHaveLength(128);
+    expect(got[0].name).not.toMatch(/[\\/.\0]/);
+  });
+
+  test('rv-crafted macos.zip: data descriptors, NFD names, __MACOSX/._ entries', async () => {
+    const got = await readZip(fixture('macos.zip'), (n) =>
+      /^export\/(scriptura\.json|notes\/[^/]+\.md)$/.test(n)
+    );
+    expect(got.map((e) => e.name).sort()).toEqual(
+      ['export/scriptura.json', `export/notes/${nfdNote}.md`].sort()
+    );
+    expect(got.find((e) => e.name === 'export/scriptura.json')?.text).toContain('scriptura-backup');
+    expect(got.find((e) => e.name.endsWith('.md'))?.text).toContain('hola');
+  });
+
+  test('rv-crafted macos.zip: the __MACOSX entries are offered, so the caller can ignore them', async () => {
+    const offered: string[] = [];
+    await readZip(fixture('macos.zip'), (n) => (offered.push(n), false));
+    expect(offered.some((n) => n.startsWith('__MACOSX/export/notes/._'))).toBe(true);
+    expect(offered.some((n) => n.endsWith('/'))).toBe(false);
+  });
+
+  test('rv-crafted macos-ascii.zip and windows-cp437.zip', async () => {
+    const mac = await readZip(fixture('macos-ascii.zip'), (n) => n.startsWith('export/'));
+    expect(mac.map((e) => e.name)).toEqual(['export/notes/Genesis.md']);
+    const win = await readZip(fixture('windows-cp437.zip'), all);
+    expect(win.map((e) => e.name).sort()).toEqual(['notes/Génesis.md', 'notes/plain.md']);
+  });
+
+  withZip('non-ASCII names from the system zip (Info-ZIP sets flag 11)', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'scriptura-unzip-'));
+    try {
+      mkdirSync(join(work, 'src', 'notes'), { recursive: true });
+      writeFileSync(join(work, 'src', 'notes', 'Génesis 日本語.md'), '# é\n');
+      execFileSync('zip', ['-q', '-r', join(work, 'o.zip'), 'notes'], { cwd: join(work, 'src') });
+      const got = await readZip(new Uint8Array(readFileSync(join(work, 'o.zip'))), all);
+      expect(got).toEqual([{ name: 'notes/Génesis 日本語.md', text: '# é\n' }]);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  withZip('a data-descriptor archive streamed through a pipe (zip -r - | ...)', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'scriptura-unzip-'));
+    try {
+      mkdirSync(join(work, 'src', 'notes'), { recursive: true });
+      writeFileSync(join(work, 'src', 'notes', 'a.md'), '# a\n'.repeat(500));
+      const zip = execFileSync('zip', ['-q', '-r', '-D', '-', 'notes'], { cwd: join(work, 'src'), maxBuffer: 1 << 24 });
+      // Streaming output sets flag bit 3: the local header carries zero sizes.
+      expect(new DataView(zip.buffer, zip.byteOffset).getUint16(6, true) & 8).toBe(8);
+      const got = await readZip(new Uint8Array(zip), all);
+      expect(got).toEqual([{ name: 'notes/a.md', text: '# a\n'.repeat(500) }]);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
+  test('rv-crafted stored-dd.zip (stored with a data descriptor) and trailing.zip (padding after the end)', async () => {
+    expect(await readZip(fixture('stored-dd.zip'), all)).toEqual([{ name: 'notes/a.md', text: '# a\n' }]);
+    // A zip with junk after the end record: the scan back still finds the record.
+    expect(await readZip(fixture('trailing.zip'), all)).toEqual([{ name: 'notes/a.md', text: '# a\n' }]);
+  });
+
+  test('an empty deflated entry reads as an empty string', async () => {
+    expect(await readZip(fixture('empty-deflate.zip'), all)).toEqual([{ name: 'notes/e.md', text: '' }]);
+    // And the one our own helper builds (a bare final stored block).
+    expect(await readZip(build([deflated('e.md', '')]), all)).toEqual([{ name: 'e.md', text: '' }]);
+  });
+
+  test('a name in an error detail is quoted and cut to 100 characters', async () => {
+    const long = `notes/${'a'.repeat(5000)}\n\u0000.md`;
+    const err = await readZip(build([{ name: long, data: new Uint8Array([0xff]) }]), all).catch((e: unknown) => e);
+    expect((err as ImportError).code).toBe('not-text');
+    expect((err as ImportError).message.length).toBeLessThan(160);
+    expect((err as ImportError).message).not.toMatch(/[\u0000-\u001f]/);
+  });
+
+  test('a long name with control characters, escaped (control chars shown as escapes)', async () => {
+    const err = await readZip(build([{ name: 'a\nb\u0007.md', data: new Uint8Array([0xff]) }]), all).catch((e: unknown) => e);
+    expect((err as ImportError).message).toContain('a\\nb\\u0007.md');
+  });
+});
+
+describe('readZip: entries we do not read', () => {
+  test('unwanted entries with an unsupported method, or encrypted, or an unreadable name, do not fail the archive', async () => {
+    const wantedA = (n: string) => n === 'notes/a.md';
+    for (const f of ['unwanted-lzma.zip', 'unwanted-encrypted.zip', 'bad-utf8-unwanted.zip']) {
+      expect(await readZip(fixture(f), wantedA)).toEqual([{ name: 'notes/a.md', text: '# a\n' }]);
+    }
+  });
+
+  test('...but a wanted entry with an unsupported method or encryption still refuses', async () => {
+    await expectCode(readZip(fixture('unwanted-lzma.zip'), all), 'unsupported-zip');
+    await expectCode(readZip(fixture('unwanted-encrypted.zip'), all), 'unsupported-zip');
+  });
+
+  test('structural problems still fail the archive even for unwanted entries', async () => {
+    const zip = build([stored('a.md', 'x'), stored('b.md', 'y', { over: { diskStart: 1 } })]);
+    await expectCode(readZip(zip, (n) => n === 'a.md'), 'unsupported-zip');
+  });
+});
+
+describe('readZip: duplicates and overlap', () => {
+  test('two wanted entries with the same name: corrupt', async () => {
+    await expectCode(readZip(fixture('duplicate.zip'), (n) => n === 'scriptura.json'), 'corrupt');
+  });
+
+  test('names equal only after NFC or case folding count as duplicates', async () => {
+    const zip = build([stored('notes/\u00e9.md', 'a'), stored(`notes/e\u0301.md`.toUpperCase(), 'b')]);
+    await expectCode(readZip(zip, all), 'corrupt');
+  });
+
+  test('duplicates of an entry that is not wanted are harmless', async () => {
+    const got = await readZip(fixture('duplicate.zip'), () => false);
+    expect(got).toEqual([]);
+  });
+
+  test('data reaching into the central directory: corrupt', async () => {
+    // One byte more than the entry holds still fits in the file, but crosses into the directory.
+    const zip = build([stored('a.md', 'xyz', { over: { compressedSize: 4, size: 4 } })]);
+    await expectCode(readZip(zip, all), 'corrupt');
+  });
+});
+
+describe('readZip: a fake end record in the archive comment', () => {
+  // Documented behaviour: the scan runs from the end and takes the LAST signature,
+  // so one planted in the comment wins. The reader then sees an empty archive (the
+  // fake says zero entries) and reads nothing: it can hide entries, never invent
+  // them, and the caller reports "nothing to import". Info-ZIP's unzip scans the
+  // same way, so both tools agree on what such a file contains.
+  test('the last signature wins: reads as an empty archive', async () => {
+    expect(await readZip(fixture('fake-eocd-comment.zip'), all)).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The inflater: backpressure and cancellation (Node honours backpressure, Chromium
+// does not, so what we can check here is how the input is fed and that it stops).
+// ---------------------------------------------------------------------------
+
+describe('readZip: feeding the inflater', () => {
+  const Real = globalThis.DecompressionStream;
+  let writes: number[];
+  let cancelled: boolean;
+  beforeEach(() => {
+    writes = [];
+    cancelled = false;
+    // A spy: the real stream, with every written chunk's length recorded and the
+    // teardown noticed.
+    globalThis.DecompressionStream = class {
+      readable: ReadableStream<Uint8Array>;
+      writable: WritableStream<Uint8Array>;
+      constructor(format: CompressionFormat) {
+        const real = new Real(format);
+        const w = real.writable.getWriter();
+        const r = real.readable.getReader();
+        // Reads pass through; a cancel of the output is what tells us the reader gave up.
+        this.readable = new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            const step = await r.read();
+            if (step.done) controller.close();
+            else controller.enqueue(step.value);
+          },
+          cancel(reason) {
+            cancelled = true;
+            return r.cancel(reason);
+          },
+        });
+        this.writable = new WritableStream<Uint8Array>({
+          write(chunk) {
+            writes.push(chunk.length);
+            return w.write(chunk as Uint8Array<ArrayBuffer>);
+          },
+          close: () => w.close(),
+          abort: (reason) => w.abort(reason),
+        });
+      }
+    } as unknown as typeof DecompressionStream;
+  });
+  afterEach(() => {
+    globalThis.DecompressionStream = Real;
+  });
+
+  test('compressed input arrives in slices of at most 4 KB, not in one write', async () => {
+    // Incompressible-ish data so the compressed entry spans many slices.
+    let seed = 12345;
+    const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 16) % 36;
+    const text = Array.from({ length: 40_000 }, () => rnd().toString(36)).join('');
+    const spec = deflated('a.md', text);
+    expect(spec.data.length).toBeGreaterThan(8192);
+    const got = await readZip(build([spec]), all, { ...SMALL, maxEntryBytes: 1 << 20, maxTotalBytes: 1 << 20 });
+    expect(got[0].text).toBe(text);
+    expect(writes.length).toBeGreaterThan(1);
+    expect(Math.max(...writes)).toBeLessThanOrEqual(4096);
+    expect(writes.reduce((a, b) => a + b, 0)).toBe(spec.data.length);
+  });
+
+  test('a bomb is cancelled: the output stream is cancelled', async () => {
+    const spec = deflated('bomb.md', new Uint8Array(20 * 1024 * 1024), { over: { size: 100 } });
+    await expectCode(readZip(build([spec]), all, SMALL), 'too-large');
+    expect(cancelled).toBe(true);
   });
 });
