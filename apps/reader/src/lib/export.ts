@@ -10,7 +10,8 @@
  *    Chromium-only, so it is offered where it exists and never assumed.
  */
 import { get, NOTES, put, SETTINGS } from './db';
-import { markExported, type Note } from './notes';
+import { markExported, type ColorLabels, type Highlight, type Note } from './notes';
+import { BACKUP_FILE, toBackup } from './backup';
 import { boardToMarkdown, type Board, type BoardNode, type CardWords } from './canvas';
 import { enUS } from '../i18n/messages/en-US';
 import { inlineBoardEmbeds } from './markdown';
@@ -32,6 +33,8 @@ function toMarkdown(note: Note, words: CardWords, renderBoard?: (id: string) => 
 /**
  * Everything the reader has written, as files.
  *
+ * `scriptura.json` goes in beside them: the lossless copy that import restores from.
+ *
  * Boards go in too. The whole reason the canvas exists is that people were
  * exporting passages into GoodNotes to lay them out; a board that could only be
  * read inside this app would recreate the problem it was built to solve.
@@ -41,7 +44,9 @@ export function exportNotes(
   boards: Board[] = [],
   describe?: (node: BoardNode) => string,
   renderBoard?: (id: string) => string | null,
-  words: CardWords = enUS.cards
+  words: CardWords = enUS.cards,
+  highlights: Highlight[] = [],
+  colorLabels: ColorLabels = {}
 ): Blob {
   const name = describe ?? ((node: BoardNode) => defaultDescribe(node, words));
   // The very names the folder mirror gives, from the one function, so a note is
@@ -61,6 +66,9 @@ export function exportNotes(
       name: `boards/${boardNames.get(board)!}`,
       content: boardToMarkdown(board, name, words),
     })),
+    // The lossless copy import reads. The files above are for reading; this is
+    // for restoring (positions, sizes, highlights and colour names are only here).
+    { name: BACKUP_FILE, content: JSON.stringify(toBackup({ notes, boards, highlights, colorLabels }), null, 2) },
   ]);
 }
 
@@ -79,9 +87,11 @@ export async function downloadNotes(
   boards: Board[] = [],
   describe?: (node: BoardNode) => string,
   renderBoard?: (id: string) => string | null,
-  words?: CardWords
+  words?: CardWords,
+  highlights: Highlight[] = [],
+  colorLabels: ColorLabels = {}
 ): Promise<void> {
-  const blob = exportNotes(notes, boards, describe, renderBoard, words);
+  const blob = exportNotes(notes, boards, describe, renderBoard, words, highlights, colorLabels);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

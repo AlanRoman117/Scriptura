@@ -1,4 +1,6 @@
 import { exportNotes, fileKey, mirrorFiles } from '../../apps/reader/src/lib/export';
+import { BACKUP_FILE } from '../../apps/reader/src/lib/backup';
+import { entries } from './helpers/zip-entries';
 import type { Board } from '../../apps/reader/src/lib/canvas';
 import type { Note } from '../../apps/reader/src/lib/notes';
 
@@ -30,39 +32,8 @@ const board = (id: string, name: string, created = 1): Board => ({
   updated: 1,
 });
 
-const u16 = (bytes: Uint8Array, at: number) => bytes[at] | (bytes[at + 1] << 8);
-const u32 = (bytes: Uint8Array, at: number) => (u16(bytes, at) | (u16(bytes, at + 2) << 16)) >>> 0;
-
-/**
- * Every entry in a store-only zip, from its central directory: the path, and
- * the bytes the local header points at. A zip with two entries at one path is
- * listed twice, which is the point of reading it rather than the writer.
- */
-async function entries(zip: Blob): Promise<{ name: string; text: string }[]> {
-  const bytes = new Uint8Array(await zip.arrayBuffer());
-  const decoder = new TextDecoder();
-  const end = bytes.length - 22;
-  expect(u32(bytes, end)).toBe(0x06054b50);
-  const count = u16(bytes, end + 10);
-  let at = u32(bytes, end + 16);
-  const found: { name: string; text: string }[] = [];
-  for (let i = 0; i < count; i++) {
-    expect(u32(bytes, at)).toBe(0x02014b50);
-    const size = u32(bytes, at + 24);
-    const nameLength = u16(bytes, at + 28);
-    const extraLength = u16(bytes, at + 30);
-    const commentLength = u16(bytes, at + 32);
-    const local = u32(bytes, at + 42);
-    const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
-    expect(u32(bytes, local)).toBe(0x04034b50);
-    const data = local + 30 + u16(bytes, local + 26) + u16(bytes, local + 28);
-    found.push({ name, text: decoder.decode(bytes.subarray(data, data + size)) });
-    at += 46 + nameLength + extraLength + commentLength;
-  }
-  return found;
-}
-
-const names = (found: { name: string }[]) => found.map((e) => e.name);
+// The backup rides at the root of every export; these tests are about the .md names.
+const names = (found: { name: string }[]) => found.map((e) => e.name).filter((n) => n !== BACKUP_FILE);
 
 describe('the zip names a note as the folder does', () => {
   test('"T", "T" and "T (2)" are three entries, each holding its own note', async () => {
@@ -76,7 +47,7 @@ describe('the zip names a note as the folder does', () => {
     const found = await entries(
       exportNotes([note('a', 'Psalm'), note('b', 'psalm'), note('c', 'café'), note('d', 'café')])
     );
-    expect(found).toHaveLength(4);
+    expect(names(found)).toHaveLength(4);
     expect(new Set(names(found).map(fileKey)).size).toBe(4);
   });
 
