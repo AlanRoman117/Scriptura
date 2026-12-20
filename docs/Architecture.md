@@ -425,6 +425,12 @@ A `[[link]]` follows the same rule: drawn, it opens its passage on a tap or a Ct
 
 ---
 
+### Export and import: the backup file
+
+Export (`apps/reader/src/lib/export.ts`) is a zip of readable Markdown, one file per note (`notes/`) and per board (`boards/`), and now also **`scriptura.json`** at its root: the reader's notes, boards, highlights and colour names exactly as stored, in a versioned format (`lib/backup.ts`, `format: "scriptura-backup"`, `version: 1`). The Markdown is for reading; the JSON is for restoring, because a board's positions, sizes, colours and connections, a highlight and a note's `created` stamp cannot be written back from Markdown. Device settings (the notes folder, preferences, downloaded translations, the assistant switch) are never in it.
+
+Import (Settings → Import) reads a zip (stored or deflated), a lone `scriptura.json`, or `.md` files, in four steps that never write: read the picked files (size limits first, a zip opened by `lib/unzip.ts` which counts inflated bytes as it inflates), check every record (`lib/importing.ts`, which rebuilds each from an allowlist and skips what fails, with a reason), read what the device holds now, and plan. The reader sees the plan; Confirm writes it in **one IndexedDB transaction** (`add()` for notes, boards and highlights so a record that appeared meanwhile aborts the lot). Nothing on the device is overwritten or deleted: what differs comes in as a copy. Zips made before the backup file existed bring their notes (the id is in each file's marker comment) and report their boards as skipped. The design record, limits and trade-offs are in `docs/plans/import/README.md`.
+
 ### The reader's interface languages
 
 The interface speaks seven languages: English (United States), Español (México), Français (France), 日本語 (日本), Português (Brasil), 中文（简体） and 中文（繁體）. The library offers Bibles in the first five. It has none in Chinese since the withdrawal of 2026-11-01 (`docs/translations-status.md`), so a reader in Chinese has the interface over the bundled English Bible until a Chinese text with a sound licence is found. The page's `lang` is always one of those BCP 47 tags, built from the IANA registry and set by an inline script before the app runs, so a screen reader starts in the right voice (3.1.1). The first of the browser's languages the app has decides, a setting overrides it, and nothing detected means English. A reader in another language whose Bible is not yet installed is offered every Bible in that language, and nothing downloads without a press.

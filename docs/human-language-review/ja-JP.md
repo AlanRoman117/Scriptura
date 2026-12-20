@@ -877,6 +877,74 @@ When the reader has allowed an assistant to help, what it wants to add is shown 
 | `proposal.save` | Save this note | このノートを保存 |
 | `proposal.mark` | Mark 1 verse<br>Mark 3 verses | 1節をマーク<br>3節をマーク |
 
+#### Everything else
+
+Texts that belong to no screen above.
+
+- [ ] Every text in the table below is correct and sounds natural.
+
+| Key | English | 日本語 (日本) |
+|---|---|---|
+| `importer.button` | Import | インポート |
+| `importer.busy` | Reading… | 読み込み中… |
+| `importer.intro` | Import a Scriptura export (a .zip) or Markdown (.md) files. You see what will be added first, and nothing on this device is changed or deleted. | Scriptura のエクスポート（.zip）または Markdown（.md）ファイルを読み込みます。追加される内容を先に確認でき、この端末のデータが変更・削除されることはありません。 |
+| `importer.needsBible` | Open a Bible first. Import checks each highlight against the books of the Bible you have open. | 先に聖書を開いてください。インポートでは、開いている聖書の書に照らして各マークを確認します。 |
+| `importer.reading` | Reading your files… | ファイルを読み込んでいます… |
+| `importer.title` | Import preview | インポートのプレビュー |
+| `importer.lede` | Nothing on this device will be changed or deleted. Anything that differs from what you already have comes in as a copy. | この端末のデータは変更も削除もされません。すでにあるものと違う内容は、コピーとして追加されます。 |
+| `importer.addHeading` | Will be added | 追加されるもの |
+| `importer.keptHeading` | Already here, left as it is | すでにあるため、そのままにするもの |
+| `importer.skippedHeading` | Left out (1)<br>Left out (3) | 除外したもの（1）<br>除外したもの（3） |
+| `importer.nothingNew` | Everything in these files is already here, so nothing would be added. | これらのファイルの内容はすべてすでにあるため、追加されるものはありません。 |
+| `importer.notes` | 1 note<br>3 notes | ノート 1件<br>ノート 3件 |
+| `importer.noteCopies` | 1 note that differs from yours, as a copy<br>3 notes that differ from yours, as copies | 手元のものと異なるノート 1件（コピーとして）<br>手元のものと異なるノート 3件（コピーとして） |
+| `importer.boards` | 1 board<br>3 boards | ボード 1件<br>ボード 3件 |
+| `importer.boardCopies` | 1 board that differs from yours, as a copy<br>3 boards that differ from yours, as copies | 手元のものと異なるボード 1件（コピーとして）<br>手元のものと異なるボード 3件（コピーとして） |
+| `importer.highlights` | 1 highlight<br>3 highlights | マーク 1件<br>マーク 3件 |
+| `importer.colourNames` | 1 colour name<br>3 colour names | 色の名前 1件<br>色の名前 3件 |
+| `importer.sameNotes` | 1 note is already here<br>3 notes are already here | ノート 1件はすでにあります<br>ノート 3件はすでにあります |
+| `importer.sameBoards` | 1 board is already here<br>3 boards are already here | ボード 1件はすでにあります<br>ボード 3件はすでにあります |
+| `importer.keptHighlights` | 1 highlight on a verse you already marked (your colour stays)<br>3 highlights on verses you already marked (your colour stays) | すでにマークした節のマーク 1件（今の色のまま）<br>すでにマークした節のマーク 3件（今の色のまま） |
+| `importer.keptColourNames` | 1 colour name you already have (yours stays)<br>3 colour names you already have (yours stay) | すでにある色の名前 1件（今の名前のまま）<br>すでにある色の名前 3件（今の名前のまま） |
+| `importer.kinds.note` | Note | ノート |
+| `importer.kinds.board` | Board | ボード |
+| `importer.kinds.highlight` | Highlight | マーク |
+| `importer.kinds.label` | Colour name | 色の名前 |
+| `importer.kinds.file` | File | ファイル |
+| `importer.more` | and 1 more<br>and 3 more | ほか1件<br>ほか3件 |
+| `importer.skipReasons.bad-record` | Not in the shape Scriptura expects | Scriptura が想定する形式ではありません |
+| `importer.skipReasons.bad-id` | Has no valid id | 有効な ID がありません |
+| `importer.skipReasons.too-long` | Too long to import | 長すぎてインポートできません |
+| `importer.skipReasons.unknown-book` | Names a book this Bible does not have | この聖書にない書を指しています |
+| `importer.skipReasons.out-of-range` | Points to a chapter or verse that does not exist | 存在しない章または節を指しています |
+| `importer.skipReasons.unknown-colour` | Uses a colour Scriptura does not have | Scriptura にない色を使っています |
+| `importer.skipReasons.over-limit` | Past the limit for one import | 1回のインポートの上限を超えています |
+| `importer.skipReasons.board-without-data` | A board from an older export, which has no layout to restore | 古いエクスポートのボードで、復元できるレイアウトがありません |
+| `importer.skipReasons.not-markdown` | Not a file that import can read | インポートで読めないファイルです |
+| `importer.skipReasons.not-text` | Not text (it is not UTF-8) | テキストではありません（UTF-8 ではありません） |
+| `importer.skipReasons.with-export` | Picked with an export; import it on its own. | エクスポートと一緒に選ばれました。単独でインポートしてください。 |
+| `importer.errors.too-large` | These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB. | ファイルが大きすぎてインポートできません。1ファイルは50 MBまで、合計では100 MBまでです。 |
+| `importer.errors.not-zip` | This file is not a zip. | このファイルは zip ではありません。 |
+| `importer.errors.unsupported-zip` | This zip is of a kind Scriptura cannot open (encrypted, split, or compressed another way). Export again from Scriptura, or unzip it and pick the files inside. | この zip は Scriptura では開けない形式です（暗号化、分割、または別の方法で圧縮）。Scriptura からもう一度エクスポートするか、展開して中のファイルを選んでください。 |
+| `importer.errors.corrupt` | This zip file is damaged and cannot be read. | この zip ファイルは壊れていて読めません。 |
+| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 picked files at once, and up to 10,000 files inside a zip. | ファイルが多すぎます。Scriptura が一度に読めるのは、選んだファイル5,100個までと、zip の中の10,000個までです。 |
+| `importer.errors.not-text` | A file is not text in UTF-8, so it cannot be read. | UTF-8 のテキストではないファイルがあり、読めません。 |
+| `importer.errors.no-inflate` | This browser cannot open compressed zip files. Unzip the file and pick the files inside, or use a newer browser. | このブラウザーでは圧縮された zip を開けません。ファイルを展開して中のファイルを選ぶか、新しいブラウザーをお使いください。 |
+| `importer.errors.bad-json` | The backup (scriptura.json) is damaged and cannot be read. | バックアップ（scriptura.json）が壊れていて読めません。 |
+| `importer.errors.not-a-backup` | This file is not a Scriptura backup. | このファイルは Scriptura のバックアップではありません。 |
+| `importer.errors.newer-backup` | This backup was made by a newer version of Scriptura. Update Scriptura and try again. | このバックアップは、より新しいバージョンの Scriptura で作られました。Scriptura を更新してからもう一度お試しください。 |
+| `importer.errors.nothing-to-import` | There is nothing in these files that Scriptura can import. | Scriptura がインポートできるものは、これらのファイルにありません。 |
+| `importer.errors.unknown` | This could not be imported. Nothing was changed. | インポートできませんでした。何も変更されていません。 |
+| `importer.confirm` | Import | インポート |
+| `importer.close` | Close | 閉じる |
+| `importer.oneExport` | Pick one export at a time. Import the first, then the second. | エクスポートは一度に1つだけ選んでください。1つ目をインポートしてから、2つ目をインポートしてください。 |
+| `importer.importing` | Importing… | インポート中… |
+| `importer.details` | What import found | インポートで見つかった内容 |
+| `importer.done` | Imported 12 notes, 2 boards, 40 highlights, and 1 colour name.<br>Imported 1 note. | インポートしました：ノート12件、ボード2件、マーク40件、色の名前1件。<br>インポートしました：ノート1件。 |
+| `importer.writeFailed` | The import did not finish, and nothing was imported. The device may be out of space. | インポートが完了せず、何も取り込まれていません。端末の空き容量が足りない可能性があります。 |
+| `importer.changed` | Your notes changed while the preview was open (perhaps in another tab), so nothing was imported. Open Import again to see what is left to add. | プレビューを開いている間にノートが変わったため（別のタブなど）、何も取り込まれていません。もう一度インポートを開いて、残りを確認してください。 |
+| `importer.unreadable` | Your saved notes could not be read just now, so nothing was imported. | 保存されているノートをいま読み込めなかったため、何も取り込まれていません。 |
+
 ---
 
 ## Part 3: Try it yourself
