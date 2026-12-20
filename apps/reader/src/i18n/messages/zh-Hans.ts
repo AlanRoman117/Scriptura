@@ -12,12 +12,13 @@
  * ⚠️ Drafted, not written by a native speaker: a native Chinese reviewer must
  * check it before release (docs/plans/reader-i18n/README.md).
  */
-import { numberFor } from '../format';
+import { listFor, numberFor } from '../format';
 import type { BookExample, ColourNames, HelpSection, Removed } from '../types';
 import type { Messages } from './en-US';
 
 /** Counts, grouped as the language groups thousands. */
 const num = numberFor('zh-Hans');
+const list = listFor('zh-Hans');
 
 const colours: ColourNames = { amber: '琥珀', rose: '玫瑰', sky: '天蓝', mint: '薄荷', violet: '紫罗兰' };
 const colourWords: ColourNames = colours;
@@ -571,6 +572,80 @@ export const zhHans = {
     languageLabel: '界面语言',
     languageSystem: '跟随本设备',
     languageNote: '经文仍然使用各译本自己的语言。',
+  },
+
+  /**
+   * Import (Settings → Import): the preview, what was left out and why, and what
+   * went wrong. English is the source; the others are drafts for native review.
+   */
+  importer: {
+    button: '导入',
+    busy: '正在读取…',
+    intro: '导入 Scriptura 的导出文件（.zip）或 Markdown（.md）文件。你会先看到将要添加的内容，这台设备上的内容不会被更改或删除。',
+    needsBible: '请先打开一个圣经译本。导入时会按当前打开的圣经的书卷检查每一处标记。',
+    reading: '正在读取你的文件…',
+    title: '导入预览',
+    lede: '这台设备上的内容不会被更改或删除。与你已有内容不同的部分，会作为副本添加。',
+    addHeading: '将添加',
+    keptHeading: '已经有了，保持原样',
+    skippedHeading: (count: number) => `已略过（${num(count)}）`,
+    nothingNew: '这些文件里的内容都已经有了，不会添加任何内容。',
+    notes: (count: number) => `${num(count)} 条笔记`,
+    noteCopies: (count: number) => `${num(count)} 条与你的不同的笔记，作为副本`,
+    boards: (count: number) => `${num(count)} 个看板`,
+    boardCopies: (count: number) => `${num(count)} 个与你的不同的看板，作为副本`,
+    highlights: (count: number) => `${num(count)} 处标记`,
+    colourNames: (count: number) => `${num(count)} 个颜色名称`,
+    sameNotes: (count: number) => `${num(count)} 条笔记已经有了`,
+    sameBoards: (count: number) => `${num(count)} 个看板已经有了`,
+    keptHighlights: (count: number) => `${num(count)} 处标记在你已标记过的经文上（保留你的颜色）`,
+    keptColourNames: (count: number) => `${num(count)} 个你已有的颜色名称（保留你的名称）`,
+    kinds: { note: '笔记', board: '看板', highlight: '标记', label: '颜色名称', file: '文件' },
+    more: (count: number) => `还有 ${num(count)} 项`,
+    skipReasons: {
+      'bad-record': '不是 Scriptura 期望的格式',
+      'bad-id': '没有有效的编号',
+      'too-long': '太长，无法导入',
+      'unknown-book': '指向这个译本里没有的书卷',
+      'out-of-range': '指向不存在的章或节',
+      'unknown-colour': '使用了 Scriptura 没有的颜色',
+      'over-limit': '超过了一次导入的上限',
+      'board-without-data': '来自旧版导出的看板，没有可以恢复的布局',
+      'not-markdown': '导入无法读取的文件',
+      'not-text': '不是文本（不是 UTF-8 编码）',
+      'with-export': '与导出文件一起选择了；请单独导入它。',
+    },
+    errors: {
+      'too-large': '这些文件太大，无法导入。单个文件最大 50 MB，全部加起来最大 100 MB。',
+      'not-zip': '这个文件不是 zip。',
+      'unsupported-zip': '这个 zip 属于 Scriptura 无法打开的类型（已加密、已分卷，或使用了其他压缩方式）。请重新从 Scriptura 导出，或先解压再选择里面的文件。',
+      'corrupt': '这个 zip 文件已损坏，无法读取。',
+      'too-many-files': '文件太多。Scriptura 一次最多读取 5,100 个所选文件，zip 里最多 10,000 个文件。',
+      'not-text': '有文件不是 UTF-8 文本，无法读取。',
+      'no-inflate': '这个浏览器无法打开压缩过的 zip。请先解压再选择里面的文件，或改用更新的浏览器。',
+      'bad-json': '备份（scriptura.json）已损坏，无法读取。',
+      'not-a-backup': '这个文件不是 Scriptura 的备份。',
+      'newer-backup': '这个备份来自更新版本的 Scriptura。请更新 Scriptura 后再试。',
+      'nothing-to-import': '这些文件里没有 Scriptura 能导入的内容。',
+      'unknown': '无法导入。没有任何内容被更改。',
+    },
+    confirm: '导入',
+    close: '关闭',
+    oneExport: '一次只选一个导出文件。先导入第一个，再导入第二个。',
+    importing: '正在导入…',
+    details: '导入找到的内容',
+    done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
+      `已导入：${list(
+        [
+          c.notes > 0 && `${num(c.notes)} 条笔记`,
+          c.boards > 0 && `${num(c.boards)} 个看板`,
+          c.highlights > 0 && `${num(c.highlights)} 处标记`,
+          c.colourNames > 0 && `${num(c.colourNames)} 个颜色名称`,
+        ].filter((part): part is string => part !== false)
+      )}。`,
+    writeFailed: '导入没有完成，也没有导入任何内容。设备可能没有足够的空间。',
+    changed: '预览打开期间你的笔记发生了变化（可能是在另一个标签页中），所以没有导入任何内容。请重新打开“导入”，查看还有什么可以添加。',
+    unreadable: '暂时无法读取你保存的笔记，所以没有导入任何内容。',
   },
 
   help: {

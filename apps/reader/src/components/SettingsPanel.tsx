@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { Persistence } from './DurabilityBanner';
+import { announce } from '../lib/announce';
 import { useDismissable, useReturnFocus } from '../lib/focus';
 import { useIsNarrow } from '../lib/viewport';
 import { TOOLS } from '../lib/webmcp';
@@ -25,7 +26,10 @@ import {
   type Style,
   type TextSize,
 } from '../lib/prefs';
+import type { Bible } from '@scriptura/core/types';
+import type { PreparedImport } from '../lib/importer';
 import { Icon } from './Icon';
+import { ImportButton, ImportNotes, useImportFlow } from './ImportControl';
 
 interface SettingsPanelProps {
   persistence: Persistence;
@@ -36,6 +40,10 @@ interface SettingsPanelProps {
   onAgentToggle: (enabled: boolean) => void;
   onChooseFolder: () => void;
   onExport: () => void;
+  /** The open Bible, which import checks highlights against; null until one has loaded. */
+  bible: Bible | null;
+  /** Import has been stored: the app reads its notes, boards, highlights and colour names again. */
+  onImported: (written: PreparedImport) => Promise<void> | void;
   onClose: () => void;
   onHelp?: () => void;
   prefs: DisplayPrefs;
@@ -58,6 +66,8 @@ export function SettingsPanel({
   onAgentToggle,
   onChooseFolder,
   onExport,
+  bible,
+  onImported,
   onClose,
   onHelp,
   prefs,
@@ -67,9 +77,17 @@ export function SettingsPanel({
   const words = t.settings;
   const narrow = useIsNarrow();
   const root = useRef<HTMLElement>(null);
+  const importFlow = useImportFlow(bible, onImported);
+  // ⚠️ Not while import is reading or writing: closing unmounts the flow, and with it the
+  // preview that is about to open and the answer to what was picked. The button says
+  // "Reading…" meanwhile, and it is a matter of a moment.
+  const close = () => {
+    if (importFlow.busy === 'idle') onClose();
+    else announce(importFlow.busy === 'writing' ? t.importer.importing : t.importer.reading, { force: true });
+  };
   // Only mounted while open: Escape closes it, and focus returns to the chip
   // that opened it when it unmounts (2.4.3).
-  useDismissable(true, onClose, root, { outside: false });
+  useDismissable(true, close, root, { outside: false });
   useReturnFocus(true, '[data-testid="settings-open"]');
 
   return (
@@ -80,7 +98,7 @@ export function SettingsPanel({
           type="button"
           className="settings__close"
           data-testid="settings-close"
-          onClick={onClose}
+          onClick={close}
           aria-label={words.close}
         >
           <Icon name="x" />
@@ -315,10 +333,12 @@ export function SettingsPanel({
           <button type="button" className="settings__action" data-testid="settings-export" onClick={onExport}>
             {words.exportAll}
           </button>
-          <button type="button" className="settings__action" onClick={onChooseFolder}>
+          <ImportButton flow={importFlow} />
+          <button type="button" className="settings__action" data-testid="settings-mirror" onClick={onChooseFolder}>
             {mirroring ? words.anotherFolder : words.mirror}
           </button>
         </div>
+        <ImportNotes flow={importFlow} />
       </section>
 
       <section className="settings__group">

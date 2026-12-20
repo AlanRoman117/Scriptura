@@ -59,6 +59,7 @@ import {
   deleteNote as removeNote,
   colorLabel,
   markVerses,
+  HIGHLIGHT_COLORS,
   type GroupMarkHistory,
   toggleHighlight,
   type ColorLabels,
@@ -67,6 +68,7 @@ import {
   type Note,
 } from './lib/notes';
 import { MarksPanel } from './components/MarksPanel';
+import type { PreparedImport } from './lib/importer';
 import { chooseNotesFolder, downloadNotes, mirrorNotes, mirroring } from './lib/export';
 import { SearchBar } from './components/SearchBar';
 import { runQuery, resolveReference, type MatchOptions } from './lib/search';
@@ -939,10 +941,60 @@ export function App() {
   );
 
   const doExport = useCallback(() => {
-    void downloadNotes(notes, boards, describeCard, renderEmbeddedBoard, words.cards).then(() =>
-      setStaleExport(false)
-    );
-  }, [notes, boards, describeCard, renderEmbeddedBoard, words]);
+    void downloadNotes(
+      notes,
+      boards,
+      describeCard,
+      renderEmbeddedBoard,
+      words.cards,
+      highlights,
+      colorLabels
+    ).then(() => setStaleExport(false));
+  }, [notes, boards, highlights, colorLabels, describeCard, renderEmbeddedBoard, words]);
+
+  /**
+   * An import has been stored: show what it wrote.
+   *
+   * ⚠️ **Merged into what is on screen, by id, never replaced from a fresh
+   * read of the stores.** Import only adds, and the page holds edits the stores
+   * do not yet (a title typed a moment ago); a replacement would put the old
+   * text back on screen, and the next keystroke would save it over the new.
+   * It is also built from the plan's own records, so a failed re-read can
+   * never blank the lists. What the device already names a colour stays.
+   * Order is the loaders' (newest first).
+   */
+  const showImported = useCallback((plan: PreparedImport) => {
+    const added = [...plan.notes.add, ...plan.notes.copies];
+    const knownNotes = new Set(notesNow.current.map((n) => n.id));
+    const fresh = added.filter((n) => !knownNotes.has(n.id));
+    setNotes((cur) => {
+      const ids = new Set(cur.map((n) => n.id));
+      return [...cur, ...fresh.filter((n) => !ids.has(n.id))].sort((a, b) => b.updated - a.updated);
+    });
+    setBoards((cur) => {
+      const ids = new Set(cur.map((b) => b.id));
+      return [...cur, ...[...plan.boards.add, ...plan.boards.copies].filter((b) => !ids.has(b.id))].sort(
+        (a, b) => b.updated - a.updated
+      );
+    });
+    setHighlights((cur) => {
+      const ids = new Set(cur.map((h) => h.id));
+      return [...cur, ...plan.highlights.add.filter((h) => !ids.has(h.id))];
+    });
+    if (Object.keys(plan.fill).length > 0) {
+      // The plan's own rule: a colour with no name, or a blank one, is unnamed.
+      setColorLabels((cur) => {
+        const next = { ...cur };
+        for (const color of HIGHLIGHT_COLORS) {
+          if (plan.fill[color] !== undefined && !cur[color]?.trim()) next[color] = plan.fill[color];
+        }
+        return next;
+      });
+    }
+    if (mirroringNow.current && fresh.length > 0) {
+      void mirrorNotes([...notesNow.current, ...fresh], wordsNow.current.cards);
+    }
+  }, []);
 
   const doChooseFolder = useCallback(() => {
     void chooseNotesFolder().then((ok) => {
@@ -1438,6 +1490,8 @@ export function App() {
                   }}
                   onChooseFolder={doChooseFolder}
                   onExport={doExport}
+                  bible={bible}
+                  onImported={showImported}
                   onClose={() => setSettingsOpen(false)}
                   onHelp={() => {
                     setSettingsOpen(false);

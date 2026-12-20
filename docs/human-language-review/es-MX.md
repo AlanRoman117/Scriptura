@@ -877,6 +877,74 @@ When the reader has allowed an assistant to help, what it wants to add is shown 
 | `proposal.save` | Save this note | Guardar esta nota |
 | `proposal.mark` | Mark 1 verse<br>Mark 3 verses | Marcar 1 versículo<br>Marcar 3 versículos |
 
+#### Everything else
+
+Texts that belong to no screen above.
+
+- [ ] Every text in the table below is correct and sounds natural.
+
+| Key | English | Español (México) |
+|---|---|---|
+| `importer.button` | Import | Importar |
+| `importer.busy` | Reading… | Leyendo… |
+| `importer.intro` | Import a Scriptura export (a .zip) or Markdown (.md) files. You see what will be added first, and nothing on this device is changed or deleted. | Importa una exportación de Scriptura (.zip) o archivos Markdown (.md). Primero ves qué se agregará, y nada de este dispositivo se cambia ni se elimina. |
+| `importer.needsBible` | Open a Bible first. Import checks each highlight against the books of the Bible you have open. | Abre primero una Biblia. Al importar se comprueba cada marca con los libros de la Biblia que tienes abierta. |
+| `importer.reading` | Reading your files… | Leyendo tus archivos… |
+| `importer.title` | Import preview | Vista previa de la importación |
+| `importer.lede` | Nothing on this device will be changed or deleted. Anything that differs from what you already have comes in as a copy. | Nada de este dispositivo se cambiará ni se eliminará. Lo que sea distinto de lo que ya tienes entra como una copia. |
+| `importer.addHeading` | Will be added | Se agregará |
+| `importer.keptHeading` | Already here, left as it is | Ya está aquí, se deja como está |
+| `importer.skippedHeading` | Left out (1)<br>Left out (3) | Omitido (1)<br>Omitido (3) |
+| `importer.nothingNew` | Everything in these files is already here, so nothing would be added. | Todo lo de estos archivos ya está aquí, así que no se agregaría nada. |
+| `importer.notes` | 1 note<br>3 notes | 1 nota<br>3 notas |
+| `importer.noteCopies` | 1 note that differs from yours, as a copy<br>3 notes that differ from yours, as copies | 1 nota distinta de la tuya, como copia<br>3 notas distintas de las tuyas, como copias |
+| `importer.boards` | 1 board<br>3 boards | 1 tablero<br>3 tableros |
+| `importer.boardCopies` | 1 board that differs from yours, as a copy<br>3 boards that differ from yours, as copies | 1 tablero distinto del tuyo, como copia<br>3 tableros distintos de los tuyos, como copias |
+| `importer.highlights` | 1 highlight<br>3 highlights | 1 marca<br>3 marcas |
+| `importer.colourNames` | 1 colour name<br>3 colour names | 1 nombre de color<br>3 nombres de colores |
+| `importer.sameNotes` | 1 note is already here<br>3 notes are already here | 1 nota ya está aquí<br>3 notas ya están aquí |
+| `importer.sameBoards` | 1 board is already here<br>3 boards are already here | 1 tablero ya está aquí<br>3 tableros ya están aquí |
+| `importer.keptHighlights` | 1 highlight on a verse you already marked (your colour stays)<br>3 highlights on verses you already marked (your colour stays) | 1 marca en un versículo que ya marcaste (se queda tu color)<br>3 marcas en versículos que ya marcaste (se queda tu color) |
+| `importer.keptColourNames` | 1 colour name you already have (yours stays)<br>3 colour names you already have (yours stay) | 1 nombre de color que ya tienes (se queda el tuyo)<br>3 nombres de colores que ya tienes (se quedan los tuyos) |
+| `importer.kinds.note` | Note | Nota |
+| `importer.kinds.board` | Board | Tablero |
+| `importer.kinds.highlight` | Highlight | Marca |
+| `importer.kinds.label` | Colour name | Nombre de color |
+| `importer.kinds.file` | File | Archivo |
+| `importer.more` | and 1 more<br>and 3 more | y 1 más<br>y 3 más |
+| `importer.skipReasons.bad-record` | Not in the shape Scriptura expects | No tiene la forma que Scriptura espera |
+| `importer.skipReasons.bad-id` | Has no valid id | No tiene un identificador válido |
+| `importer.skipReasons.too-long` | Too long to import | Es demasiado largo para importarlo |
+| `importer.skipReasons.unknown-book` | Names a book this Bible does not have | Nombra un libro que esta Biblia no tiene |
+| `importer.skipReasons.out-of-range` | Points to a chapter or verse that does not exist | Apunta a un capítulo o versículo que no existe |
+| `importer.skipReasons.unknown-colour` | Uses a colour Scriptura does not have | Usa un color que Scriptura no tiene |
+| `importer.skipReasons.over-limit` | Past the limit for one import | Pasa del límite de una importación |
+| `importer.skipReasons.board-without-data` | A board from an older export, which has no layout to restore | Es un tablero de una exportación antigua, sin la disposición para restaurarlo |
+| `importer.skipReasons.not-markdown` | Not a file that import can read | No es un archivo que la importación pueda leer |
+| `importer.skipReasons.not-text` | Not text (it is not UTF-8) | No es texto (no está en UTF-8) |
+| `importer.skipReasons.with-export` | Picked with an export; import it on its own. | Se eligió junto con una exportación; impórtalo por separado. |
+| `importer.errors.too-large` | These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB. | Estos archivos son demasiado grandes para importarlos. Cada archivo puede pesar hasta 50 MB, y todos juntos hasta 100 MB. |
+| `importer.errors.not-zip` | This file is not a zip. | Este archivo no es un zip. |
+| `importer.errors.unsupported-zip` | This zip is of a kind Scriptura cannot open (encrypted, split, or compressed another way). Export again from Scriptura, or unzip it and pick the files inside. | Este zip es de un tipo que Scriptura no puede abrir (cifrado, dividido o comprimido de otra forma). Vuelve a exportar desde Scriptura, o descomprímelo y elige los archivos de dentro. |
+| `importer.errors.corrupt` | This zip file is damaged and cannot be read. | Este archivo zip está dañado y no se puede leer. |
+| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 picked files at once, and up to 10,000 files inside a zip. | Son demasiados archivos. Scriptura lee hasta 5,100 archivos elegidos a la vez, y hasta 10,000 dentro de un zip. |
+| `importer.errors.not-text` | A file is not text in UTF-8, so it cannot be read. | Un archivo no es texto en UTF-8, así que no se puede leer. |
+| `importer.errors.no-inflate` | This browser cannot open compressed zip files. Unzip the file and pick the files inside, or use a newer browser. | Este navegador no puede abrir archivos zip comprimidos. Descomprime el archivo y elige los de dentro, o usa un navegador más reciente. |
+| `importer.errors.bad-json` | The backup (scriptura.json) is damaged and cannot be read. | La copia de seguridad (scriptura.json) está dañada y no se puede leer. |
+| `importer.errors.not-a-backup` | This file is not a Scriptura backup. | Este archivo no es una copia de seguridad de Scriptura. |
+| `importer.errors.newer-backup` | This backup was made by a newer version of Scriptura. Update Scriptura and try again. | Esta copia de seguridad la hizo una versión más nueva de Scriptura. Actualiza Scriptura e inténtalo de nuevo. |
+| `importer.errors.nothing-to-import` | There is nothing in these files that Scriptura can import. | No hay nada en estos archivos que Scriptura pueda importar. |
+| `importer.errors.unknown` | This could not be imported. Nothing was changed. | No se pudo importar. No se cambió nada. |
+| `importer.confirm` | Import | Importar |
+| `importer.close` | Close | Cerrar |
+| `importer.oneExport` | Pick one export at a time. Import the first, then the second. | Elige una exportación a la vez. Importa la primera y luego la segunda. |
+| `importer.importing` | Importing… | Importando… |
+| `importer.details` | What import found | Lo que encontró la importación |
+| `importer.done` | Imported 12 notes, 2 boards, 40 highlights, and 1 colour name.<br>Imported 1 note. | Importado: 12 notas, 2 tableros, 40 marcas y 1 nombre de color.<br>Importado: 1 nota. |
+| `importer.writeFailed` | The import did not finish, and nothing was imported. The device may be out of space. | La importación no terminó y no se importó nada. Puede que el dispositivo se haya quedado sin espacio. |
+| `importer.changed` | Your notes changed while the preview was open (perhaps in another tab), so nothing was imported. Open Import again to see what is left to add. | Tus notas cambiaron mientras la vista previa estaba abierta (quizá en otra pestaña), así que no se importó nada. Abre Importar otra vez para ver qué falta por agregar. |
+| `importer.unreadable` | Your saved notes could not be read just now, so nothing was imported. | No se pudieron leer tus notas guardadas en este momento, así que no se importó nada. |
+
 ---
 
 ## Part 3: Try it yourself

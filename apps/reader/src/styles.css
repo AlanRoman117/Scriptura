@@ -1532,6 +1532,24 @@ summary:focus-visible,
 .proposal__action:disabled { opacity: .5; cursor: default; }
 .proposal__action--primary { color: var(--ink); border-color: var(--ink-soft); background-color: var(--accent-wash); }
 
+/* ── Import: the preview is the proposal's dialog, with lists in it ───────── */
+
+/* Under Export and Mirror, on a line of its own. */
+.import__intro, .import__problem { flex: 1 0 100%; margin: .2rem 0 0; }
+.settings__actions + .import__intro { margin-top: .6rem; }
+.import__problem { color: var(--danger); font-weight: 600; }
+.import__body { gap: 1rem; }
+.import__body:focus-visible { outline-offset: -3px; }
+.import__heading { font-size: var(--fs-md); margin: 0 0 .35rem; font-family: var(--serif); }
+.import__reason { font-size: var(--fs-base); font-weight: 600; margin: .6rem 0 .25rem; }
+.import__list { margin: 0; padding-inline-start: 1.25rem; font-size: var(--fs-base); line-height: 1.6; }
+.import__ref { overflow-wrap: anywhere; color: var(--ink-soft); }
+/* A phone: the box fills the screen and its middle scrolls, the buttons stay. */
+.import .proposal__box { max-height: 100%; }
+@media (max-width: 40rem) {
+  .import { padding: .5rem; }
+}
+
 /* ── Confirmation, before anything is deleted ─────────────────────────────── */
 
 /* Like the proposal, the dialog covers the screen and centres its box, so a

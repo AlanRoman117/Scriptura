@@ -879,6 +879,74 @@ When the reader has allowed an assistant to help, what it wants to add is shown 
 | `proposal.save` | Save this note | 保存这条笔记 |
 | `proposal.mark` | Mark 1 verse<br>Mark 3 verses | 标记1节经文<br>标记3节经文 |
 
+#### Everything else
+
+Texts that belong to no screen above.
+
+- [ ] Every text in the table below is correct and sounds natural.
+
+| Key | English | 中文（简体） |
+|---|---|---|
+| `importer.button` | Import | 导入 |
+| `importer.busy` | Reading… | 正在读取… |
+| `importer.intro` | Import a Scriptura export (a .zip) or Markdown (.md) files. You see what will be added first, and nothing on this device is changed or deleted. | 导入 Scriptura 的导出文件（.zip）或 Markdown（.md）文件。你会先看到将要添加的内容，这台设备上的内容不会被更改或删除。 |
+| `importer.needsBible` | Open a Bible first. Import checks each highlight against the books of the Bible you have open. | 请先打开一个圣经译本。导入时会按当前打开的圣经的书卷检查每一处标记。 |
+| `importer.reading` | Reading your files… | 正在读取你的文件… |
+| `importer.title` | Import preview | 导入预览 |
+| `importer.lede` | Nothing on this device will be changed or deleted. Anything that differs from what you already have comes in as a copy. | 这台设备上的内容不会被更改或删除。与你已有内容不同的部分，会作为副本添加。 |
+| `importer.addHeading` | Will be added | 将添加 |
+| `importer.keptHeading` | Already here, left as it is | 已经有了，保持原样 |
+| `importer.skippedHeading` | Left out (1)<br>Left out (3) | 已略过（1）<br>已略过（3） |
+| `importer.nothingNew` | Everything in these files is already here, so nothing would be added. | 这些文件里的内容都已经有了，不会添加任何内容。 |
+| `importer.notes` | 1 note<br>3 notes | 1 条笔记<br>3 条笔记 |
+| `importer.noteCopies` | 1 note that differs from yours, as a copy<br>3 notes that differ from yours, as copies | 1 条与你的不同的笔记，作为副本<br>3 条与你的不同的笔记，作为副本 |
+| `importer.boards` | 1 board<br>3 boards | 1 个看板<br>3 个看板 |
+| `importer.boardCopies` | 1 board that differs from yours, as a copy<br>3 boards that differ from yours, as copies | 1 个与你的不同的看板，作为副本<br>3 个与你的不同的看板，作为副本 |
+| `importer.highlights` | 1 highlight<br>3 highlights | 1 处标记<br>3 处标记 |
+| `importer.colourNames` | 1 colour name<br>3 colour names | 1 个颜色名称<br>3 个颜色名称 |
+| `importer.sameNotes` | 1 note is already here<br>3 notes are already here | 1 条笔记已经有了<br>3 条笔记已经有了 |
+| `importer.sameBoards` | 1 board is already here<br>3 boards are already here | 1 个看板已经有了<br>3 个看板已经有了 |
+| `importer.keptHighlights` | 1 highlight on a verse you already marked (your colour stays)<br>3 highlights on verses you already marked (your colour stays) | 1 处标记在你已标记过的经文上（保留你的颜色）<br>3 处标记在你已标记过的经文上（保留你的颜色） |
+| `importer.keptColourNames` | 1 colour name you already have (yours stays)<br>3 colour names you already have (yours stay) | 1 个你已有的颜色名称（保留你的名称）<br>3 个你已有的颜色名称（保留你的名称） |
+| `importer.kinds.note` | Note | 笔记 |
+| `importer.kinds.board` | Board | 看板 |
+| `importer.kinds.highlight` | Highlight | 标记 |
+| `importer.kinds.label` | Colour name | 颜色名称 |
+| `importer.kinds.file` | File | 文件 |
+| `importer.more` | and 1 more<br>and 3 more | 还有 1 项<br>还有 3 项 |
+| `importer.skipReasons.bad-record` | Not in the shape Scriptura expects | 不是 Scriptura 期望的格式 |
+| `importer.skipReasons.bad-id` | Has no valid id | 没有有效的编号 |
+| `importer.skipReasons.too-long` | Too long to import | 太长，无法导入 |
+| `importer.skipReasons.unknown-book` | Names a book this Bible does not have | 指向这个译本里没有的书卷 |
+| `importer.skipReasons.out-of-range` | Points to a chapter or verse that does not exist | 指向不存在的章或节 |
+| `importer.skipReasons.unknown-colour` | Uses a colour Scriptura does not have | 使用了 Scriptura 没有的颜色 |
+| `importer.skipReasons.over-limit` | Past the limit for one import | 超过了一次导入的上限 |
+| `importer.skipReasons.board-without-data` | A board from an older export, which has no layout to restore | 来自旧版导出的看板，没有可以恢复的布局 |
+| `importer.skipReasons.not-markdown` | Not a file that import can read | 导入无法读取的文件 |
+| `importer.skipReasons.not-text` | Not text (it is not UTF-8) | 不是文本（不是 UTF-8 编码） |
+| `importer.skipReasons.with-export` | Picked with an export; import it on its own. | 与导出文件一起选择了；请单独导入它。 |
+| `importer.errors.too-large` | These files are too large to import. A file can be up to 50 MB, and all of them together up to 100 MB. | 这些文件太大，无法导入。单个文件最大 50 MB，全部加起来最大 100 MB。 |
+| `importer.errors.not-zip` | This file is not a zip. | 这个文件不是 zip。 |
+| `importer.errors.unsupported-zip` | This zip is of a kind Scriptura cannot open (encrypted, split, or compressed another way). Export again from Scriptura, or unzip it and pick the files inside. | 这个 zip 属于 Scriptura 无法打开的类型（已加密、已分卷，或使用了其他压缩方式）。请重新从 Scriptura 导出，或先解压再选择里面的文件。 |
+| `importer.errors.corrupt` | This zip file is damaged and cannot be read. | 这个 zip 文件已损坏，无法读取。 |
+| `importer.errors.too-many-files` | Too many files. Scriptura reads up to 5,100 picked files at once, and up to 10,000 files inside a zip. | 文件太多。Scriptura 一次最多读取 5,100 个所选文件，zip 里最多 10,000 个文件。 |
+| `importer.errors.not-text` | A file is not text in UTF-8, so it cannot be read. | 有文件不是 UTF-8 文本，无法读取。 |
+| `importer.errors.no-inflate` | This browser cannot open compressed zip files. Unzip the file and pick the files inside, or use a newer browser. | 这个浏览器无法打开压缩过的 zip。请先解压再选择里面的文件，或改用更新的浏览器。 |
+| `importer.errors.bad-json` | The backup (scriptura.json) is damaged and cannot be read. | 备份（scriptura.json）已损坏，无法读取。 |
+| `importer.errors.not-a-backup` | This file is not a Scriptura backup. | 这个文件不是 Scriptura 的备份。 |
+| `importer.errors.newer-backup` | This backup was made by a newer version of Scriptura. Update Scriptura and try again. | 这个备份来自更新版本的 Scriptura。请更新 Scriptura 后再试。 |
+| `importer.errors.nothing-to-import` | There is nothing in these files that Scriptura can import. | 这些文件里没有 Scriptura 能导入的内容。 |
+| `importer.errors.unknown` | This could not be imported. Nothing was changed. | 无法导入。没有任何内容被更改。 |
+| `importer.confirm` | Import | 导入 |
+| `importer.close` | Close | 关闭 |
+| `importer.oneExport` | Pick one export at a time. Import the first, then the second. | 一次只选一个导出文件。先导入第一个，再导入第二个。 |
+| `importer.importing` | Importing… | 正在导入… |
+| `importer.details` | What import found | 导入找到的内容 |
+| `importer.done` | Imported 12 notes, 2 boards, 40 highlights, and 1 colour name.<br>Imported 1 note. | 已导入：12 条笔记、2 个看板、40 处标记和1 个颜色名称。<br>已导入：1 条笔记。 |
+| `importer.writeFailed` | The import did not finish, and nothing was imported. The device may be out of space. | 导入没有完成，也没有导入任何内容。设备可能没有足够的空间。 |
+| `importer.changed` | Your notes changed while the preview was open (perhaps in another tab), so nothing was imported. Open Import again to see what is left to add. | 预览打开期间你的笔记发生了变化（可能是在另一个标签页中），所以没有导入任何内容。请重新打开“导入”，查看还有什么可以添加。 |
+| `importer.unreadable` | Your saved notes could not be read just now, so nothing was imported. | 暂时无法读取你保存的笔记，所以没有导入任何内容。 |
+
 ---
 
 ## Part 3: Try it yourself

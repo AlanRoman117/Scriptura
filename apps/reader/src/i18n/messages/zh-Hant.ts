@@ -10,12 +10,13 @@
  * ⚠️ Drafted, not written by a native speaker: a native Chinese reviewer must
  * check it before release (docs/plans/reader-i18n/README.md).
  */
-import { numberFor } from '../format';
+import { listFor, numberFor } from '../format';
 import type { BookExample, ColourNames, HelpSection, Removed } from '../types';
 import type { Messages } from './en-US';
 
 /** Counts, grouped as the language groups thousands. */
 const num = numberFor('zh-Hant');
+const list = listFor('zh-Hant');
 
 const colours: ColourNames = { amber: '琥珀', rose: '玫瑰', sky: '天藍', mint: '薄荷', violet: '紫羅蘭' };
 const colourWords: ColourNames = colours;
@@ -569,6 +570,80 @@ export const zhHant = {
     languageLabel: '介面語言',
     languageSystem: '跟隨本裝置',
     languageNote: '經文仍然使用各譯本自己的語言。',
+  },
+
+  /**
+   * Import (Settings → Import): the preview, what was left out and why, and what
+   * went wrong. English is the source; the others are drafts for native review.
+   */
+  importer: {
+    button: '匯入',
+    busy: '正在讀取…',
+    intro: '匯入 Scriptura 的匯出檔（.zip）或 Markdown（.md）檔案。你會先看到將要新增的內容，這台裝置上的內容不會被更改或刪除。',
+    needsBible: '請先開啟一個聖經譯本。匯入時會依目前開啟的聖經的書卷檢查每一處標記。',
+    reading: '正在讀取你的檔案…',
+    title: '匯入預覽',
+    lede: '這台裝置上的內容不會被更改或刪除。與你現有內容不同的部分，會以副本的方式新增。',
+    addHeading: '將新增',
+    keptHeading: '已經有了，維持原樣',
+    skippedHeading: (count: number) => `已略過（${num(count)}）`,
+    nothingNew: '這些檔案裡的內容都已經有了，不會新增任何內容。',
+    notes: (count: number) => `${num(count)} 則筆記`,
+    noteCopies: (count: number) => `${num(count)} 則與你的不同的筆記，以副本新增`,
+    boards: (count: number) => `${num(count)} 個看板`,
+    boardCopies: (count: number) => `${num(count)} 個與你的不同的看板，以副本新增`,
+    highlights: (count: number) => `${num(count)} 處標記`,
+    colourNames: (count: number) => `${num(count)} 個顏色名稱`,
+    sameNotes: (count: number) => `${num(count)} 則筆記已經有了`,
+    sameBoards: (count: number) => `${num(count)} 個看板已經有了`,
+    keptHighlights: (count: number) => `${num(count)} 處標記位於你已標記過的經文上（保留你的顏色）`,
+    keptColourNames: (count: number) => `${num(count)} 個你已有的顏色名稱（保留你的名稱）`,
+    kinds: { note: '筆記', board: '看板', highlight: '標記', label: '顏色名稱', file: '檔案' },
+    more: (count: number) => `還有 ${num(count)} 項`,
+    skipReasons: {
+      'bad-record': '不是 Scriptura 預期的格式',
+      'bad-id': '沒有有效的編號',
+      'too-long': '太長，無法匯入',
+      'unknown-book': '指向這個譯本裡沒有的書卷',
+      'out-of-range': '指向不存在的章或節',
+      'unknown-colour': '使用了 Scriptura 沒有的顏色',
+      'over-limit': '超過了一次匯入的上限',
+      'board-without-data': '來自舊版匯出的看板，沒有可以還原的版面',
+      'not-markdown': '匯入無法讀取的檔案',
+      'not-text': '不是文字（不是 UTF-8 編碼）',
+      'with-export': '與匯出檔一起選取了；請單獨匯入它。',
+    },
+    errors: {
+      'too-large': '這些檔案太大，無法匯入。單一檔案最大 50 MB，全部加起來最大 100 MB。',
+      'not-zip': '這個檔案不是 zip。',
+      'unsupported-zip': '這個 zip 屬於 Scriptura 無法開啟的類型（已加密、已分割，或使用了其他壓縮方式）。請重新從 Scriptura 匯出，或先解壓縮再選擇裡面的檔案。',
+      'corrupt': '這個 zip 檔案已損毀，無法讀取。',
+      'too-many-files': '檔案太多。Scriptura 一次最多讀取 5,100 個所選檔案，zip 裡最多 10,000 個檔案。',
+      'not-text': '有檔案不是 UTF-8 文字，無法讀取。',
+      'no-inflate': '這個瀏覽器無法開啟壓縮過的 zip。請先解壓縮再選擇裡面的檔案，或改用較新的瀏覽器。',
+      'bad-json': '備份（scriptura.json）已損毀，無法讀取。',
+      'not-a-backup': '這個檔案不是 Scriptura 的備份。',
+      'newer-backup': '這個備份來自較新版本的 Scriptura。請更新 Scriptura 後再試。',
+      'nothing-to-import': '這些檔案裡沒有 Scriptura 能匯入的內容。',
+      'unknown': '無法匯入。沒有任何內容被更改。',
+    },
+    confirm: '匯入',
+    close: '關閉',
+    oneExport: '一次只選一個匯出檔。先匯入第一個，再匯入第二個。',
+    importing: '正在匯入…',
+    details: '匯入找到的內容',
+    done: (c: { notes: number; boards: number; highlights: number; colourNames: number }) =>
+      `已匯入：${list(
+        [
+          c.notes > 0 && `${num(c.notes)} 則筆記`,
+          c.boards > 0 && `${num(c.boards)} 個看板`,
+          c.highlights > 0 && `${num(c.highlights)} 處標記`,
+          c.colourNames > 0 && `${num(c.colourNames)} 個顏色名稱`,
+        ].filter((part): part is string => part !== false)
+      )}。`,
+    writeFailed: '匯入沒有完成，也沒有匯入任何內容。裝置可能沒有足夠的空間。',
+    changed: '預覽開啟期間你的筆記發生了變化（可能是在另一個分頁中），所以沒有匯入任何內容。請重新開啟「匯入」，查看還有什麼可以新增。',
+    unreadable: '暫時無法讀取你儲存的筆記，所以沒有匯入任何內容。',
   },
 
   help: {

@@ -38,6 +38,8 @@ review-screenshots/
 lambda.zip
 *.zip
 !data/**/*.zip
+# Hand-built archives that tests/unit/unzip.test.ts reads (see craft.py there).
+!tests/fixtures/unzip/*.zip
 
 # ─── Python ───
 __pycache__/
