@@ -1,6 +1,6 @@
 {
   "name": "scriptura",
-  "version": "0.1.0-preview.21",
+  "version": "0.1.0-preview.22",
   "description": "Open Bible data ecosystem — multi-translation, multi-language, developer-first.",
   "private": true,
   "workspaces": [
@@ -46,9 +46,9 @@
   "license": "Apache-2.0",
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.66.0",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
