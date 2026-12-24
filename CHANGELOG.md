@@ -7,6 +7,11 @@ suffix and is published as a GitHub pre-release.
 
 ## [Unreleased]
 
+### Changed
+
+- `tsx`, which runs the API server during development, is updated to 4.23.16.
+  Nothing in the reader or the published site changes.
+
 ## [0.1.0-preview.24] - 2026-12-20
 
 The twenty-fourth preview adds import. A Scriptura export can now be brought
